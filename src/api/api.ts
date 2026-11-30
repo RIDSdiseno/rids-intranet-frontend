@@ -216,7 +216,8 @@ export type EstadoAgenteEquipo =
     | "ACTIVO"
     | "SIN_CONEXION"
     | "ADVERTENCIA"
-    | "CRITICO";
+    | "CRITICO"
+    | "DESINSTALADO";
 
 export type EquipoAgentEmpresa = {
     id_empresa: number;

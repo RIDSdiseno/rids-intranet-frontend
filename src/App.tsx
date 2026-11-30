@@ -56,6 +56,7 @@ const ClientesExtPage = lazy(() => import("./host/ClientesExt"));
 const FinanzasDashboardsPage = lazy(() => import("./host/FinanzasDashboard"));
 const FinanzasClientesPage = lazy(() => import("./components/modals-facturasBaseapi/finanzas/FinanzasClientes"));
 const FacturasBaseapiPage = lazy(() => import("./host/facturasBaseapi"));
+const EstadoCuentaClientePage = lazy(() => import("./components/modals-facturasBaseapi/portal-cliente/EstadoCuentaClientePage"));
 const ConciliacionRcvPage = lazy(() => import("./host/ConciliacionRcv"));
 const ReceptoresCobranzaPage = lazy(() => import("./components/modals-facturasBaseapi/receptores-cobranza/ReceptoresCobranzaPage"));
 const ClientesCxcPage = lazy(() => import("./components/modals-facturasBaseapi/finanzas/clientes/ClientesCxcPage"));
@@ -125,6 +126,12 @@ function MapaTecnicosRoute() {
   }
 
   return <Outlet />;
+}
+
+/* /facturas: el CLIENTE ve su estado de cuenta; los roles internos, la pantalla de Facturas */
+function FacturasPorRol() {
+  const rol = String(getUserRol() ?? "").toUpperCase().trim();
+  return rol === "CLIENTE" ? <EstadoCuentaClientePage /> : <FacturasBaseapiPage />;
 }
 
 function getRootRedirect(): string {
@@ -287,7 +294,7 @@ export default function App() {
             {/* ── Facturas ─────────────────────────────────────────────── */}
             <Route element={<RoleRoute allowedRoles={["ADMINISTRACION", "VENTAS", "CLIENTE"]} />}>
               <Route path="/finanzas" element={<FinanzasDashboardsPage />} />
-              <Route path="/facturas" element={<FacturasBaseapiPage />} />
+              <Route path="/facturas" element={<FacturasPorRol />} />
               <Route path="/facturas-baseapi" element={<Navigate to="/facturas" replace />} />
             </Route>
 

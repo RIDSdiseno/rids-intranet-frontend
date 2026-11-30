@@ -233,7 +233,7 @@ const EnviarDocumentoCxcModal: React.FC<Props> = ({ tipo, empresa, documento, on
 
                     {opciones && !resultado && (
                         <>
-                            {/* Modo */}
+                            {/* Modo 
                             {opciones.modo.modo === "PRUEBA" && (
                                 <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                                     <FlaskConical size={16} className="shrink-0" />
@@ -241,7 +241,7 @@ const EnviarDocumentoCxcModal: React.FC<Props> = ({ tipo, empresa, documento, on
                                         <strong>Modo prueba:</strong> los correos llegan a {opciones.modo.destinoPrueba}, no al cliente, y no quedan registrados.
                                     </span>
                                 </div>
-                            )}
+                            )} */}
                             {opciones.modo.modo === "REAL" && (
                                 <div className="flex gap-2 rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-xs text-cyan-800">
                                     <Mail size={16} className="shrink-0" />

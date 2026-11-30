@@ -21,15 +21,16 @@ import CrearEquipoModal from "../components/modals-equipos/CrearEquipo";
 import EquipoEditModal from "../components/modals-equipos/EquipoEdit";
 import EquipoViewModal from "../components/modals-equipos/EquiposView";
 
-import { http } from "../service/http";
+import { api } from "../api/api";
 
 import {
   BuildingOfficeIcon,
   CalendarIcon,
   ChevronDownIcon,
+  InformationCircleIcon,
 } from "@heroicons/react/24/outline";
 
-import { DatePicker } from "antd";
+import { DatePicker, Tooltip } from "antd";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
 
@@ -52,9 +53,48 @@ import {
   toUC,
   ESTADO_EQUIPO_OPTIONS,
   agenteEstadoClasses,
+  agenteEstadoLabel,
 } from "../components/modals-equipos/equipos.helpers";
 
 /* =================== Config =================== */
+
+/*
+ * Significado de cada opción del filtro «Estado del agente».
+ * Mismo criterio que el dashboard de agentes (umbral AGENT_OFFLINE_AFTER_HOURS,
+ * 504 h = 21 días por defecto).
+ */
+const AYUDA_FILTRO_AGENTE: Array<{ valor: string; titulo: string; texto: string }> = [
+  {
+    valor: "TODOS",
+    titulo: "Todos",
+    texto: "No filtra por el agente.",
+  },
+  {
+    valor: "INSTALADO",
+    titulo: "Con agente instalado",
+    texto: "Enviaron inventario al menos una vez y el agente no fue desinstalado (activos y sin conexión).",
+  },
+  {
+    valor: "NO_INSTALADO",
+    titulo: "Sin agente",
+    texto: "Nunca han enviado inventario: el agente no está instalado.",
+  },
+  {
+    valor: "ACTIVO",
+    titulo: "Agente activo",
+    texto: "Reportaron dentro del umbral: el intervalo de envío del agente (7 días) más una semana de margen.",
+  },
+  {
+    valor: "SIN_CONEXION",
+    titulo: "Sin conexión",
+    texto: "Tienen agente, pero no reportan hace más de 14 días (intervalo de envío + una semana): PC apagado, sin red, equipo dado de baja sin desinstalar o la tarea programada falló.",
+  },
+  {
+    valor: "DESINSTALADO",
+    titulo: "Agente desinstalado",
+    texto: "El desinstalador del agente avisó al CRM. Si el agente se vuelve a instalar y envía inventario, pasa a activo.",
+  },
+];
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -292,7 +332,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
 
   // Filtro Agente / Script RIDS.
   const [agenteFilter, setAgenteFilter] = useState<
-    "TODOS" | "INSTALADO" | "NO_INSTALADO" | "ACTIVO" | "SIN_CONEXION"
+    "TODOS" | "INSTALADO" | "NO_INSTALADO" | "ACTIVO" | "SIN_CONEXION" | "DESINSTALADO"
   >("TODOS");
 
   const [agenteDesde, setAgenteDesde] = useState("");
@@ -432,7 +472,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
       setLoading(true);
       setError(null);
 
-      const res = await http.get("/equipos", {
+      const res = await api.get("/equipos", {
         signal,
         params: {
           page,
@@ -523,7 +563,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
     setHistError(null);
 
     try {
-      const res = await http.get(`/equipos/${idEquipo}/historial`, { signal });
+      const res = await api.get(`/equipos/${idEquipo}/historial`, { signal });
       setHistorial(res.data.items ?? []);
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
@@ -542,7 +582,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
       setEmpLoading(true);
       setEmpError(null);
 
-      const res = await http.get("/empresas", { signal });
+      const res = await api.get("/empresas", { signal });
 
       if (seq !== empSeqRef.current) return;
 
@@ -582,7 +622,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
       setTecLoading(true);
       setTecError(null);
 
-      const res = await http.get("/tecnicos/select", { signal });
+      const res = await api.get("/tecnicos/select", { signal });
       const raw = res.data;
 
       const list: TecnicoApiRow[] = Array.isArray(raw)
@@ -637,7 +677,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
       }
 
       const res =
-        await http.get(
+        await api.get(
           "/inventario/export",
           {
             params: {
@@ -887,7 +927,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
       setExporting(true);
 
       const res =
-        await http.get(
+        await api.get(
           "/equipos/equipos-mantencion/export",
           {
             params: {
@@ -1173,7 +1213,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
     }
 
     try {
-      await http.delete(`/equipos/${row.id_equipo}`);
+      await api.delete(`/equipos/${row.id_equipo}`);
       await reload();
     } catch (err: unknown) {
       alert(getErrorMessage(err) || "No se pudo eliminar el equipo");
@@ -2140,8 +2180,22 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
 
                     <div className="grid grid-cols-1 gap-3">
                       <label className="text-sm">
-                        <span className="block text-slate-700 mb-1">
+                        <span className="mb-1 flex items-center gap-1 text-slate-700">
                           Estado del agente
+                          <Tooltip
+                            placement="right"
+                            title={
+                              <div className="space-y-1.5 text-xs">
+                                {AYUDA_FILTRO_AGENTE.filter((a) => a.valor !== "TODOS").map((a) => (
+                                  <div key={a.valor}>
+                                    <strong>{a.titulo}:</strong> {a.texto}
+                                  </div>
+                                ))}
+                              </div>
+                            }
+                          >
+                            <InformationCircleIcon className="h-4 w-4 cursor-help text-slate-400 hover:text-blue-600" />
+                          </Tooltip>
                         </span>
 
                         <select
@@ -2154,6 +2208,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
                               | "NO_INSTALADO"
                               | "ACTIVO"
                               | "SIN_CONEXION"
+                              | "DESINSTALADO"
                             );
                             setPage(1);
                           }}
@@ -2164,12 +2219,24 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
                           <option value="NO_INSTALADO">Sin agente</option>
                           <option value="ACTIVO">Agente activo</option>
                           <option value="SIN_CONEXION">Sin conexión</option>
+                          <option value="DESINSTALADO">Agente desinstalado</option>
+
                         </select>
+
+                        <span className="mt-1 block text-[11px] leading-snug text-slate-500">
+                          {AYUDA_FILTRO_AGENTE.find((a) => a.valor === agenteFilter)?.texto}
+                        </span>
                       </label>
 
                       <label className="text-sm">
-                        <span className="block text-slate-700 mb-1">
+                        <span className="mb-1 flex items-center gap-1 text-slate-700">
                           Última conexión del agente
+                          <Tooltip
+                            placement="right"
+                            title="Fecha del último inventario recibido del agente. Sirve, por ejemplo, para encontrar los equipos que no reportan desde cierta fecha."
+                          >
+                            <InformationCircleIcon className="h-4 w-4 cursor-help text-slate-400 hover:text-blue-600" />
+                          </Tooltip>
                         </span>
 
                         <RangePicker
@@ -2226,7 +2293,9 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
                                     ? "Activo"
                                     : agenteFilter === "SIN_CONEXION"
                                       ? "Sin conexión"
-                                      : "Todos"}
+                                      : agenteFilter === "DESINSTALADO"
+                                        ? "Desinstalado"
+                                        : "Todos"}
                             </strong>
                           </span>
                         </div>
@@ -2495,7 +2564,9 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
                             ? "Activo"
                             : agenteFilter === "SIN_CONEXION"
                               ? "Sin conexión"
-                              : "Todos"}
+                              : agenteFilter === "DESINSTALADO"
+                                ? "Desinstalado"
+                                : "Todos"}
 
                       {(agenteDesde || agenteHasta) && (
                         <>
@@ -2659,7 +2730,7 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
                         agenteEstadoClasses(e.estadoAgente || "ACTIVO")
                       )}
                     >
-                      Agente {e.estadoAgente || "ACTIVO"}
+                      Agente {agenteEstadoLabel(e.estadoAgente || "ACTIVO").toLowerCase()}
                     </span>
 
                     <p className="mt-1 text-[11px] text-slate-500">

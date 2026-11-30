@@ -435,9 +435,25 @@ export function agenteEstadoClasses(estado?: string | null) {
             return "border-rose-200 bg-rose-50 text-rose-800";
         case "SIN_CONEXION":
             return "border-slate-300 bg-slate-100 text-slate-700";
+        case "DESINSTALADO":
+            return "border-violet-200 bg-violet-50 text-violet-700";
         default:
             return "border-slate-200 bg-slate-50 text-slate-600";
     }
+}
+
+/* Etiqueta del estado del agente (mismos textos que el dashboard de agentes). */
+export function agenteEstadoLabel(estado?: string | null) {
+    const labels: Record<string, string> = {
+        ACTIVO: "Activo",
+        SIN_CONEXION: "Sin conexión",
+        SIN_AGENTE: "Sin agente",
+        DESINSTALADO: "Desinstalado",
+        ADVERTENCIA: "Advertencia",
+        CRITICO: "Crítico",
+    };
+
+    return labels[String(estado ?? "")] ?? String(estado ?? "—");
 }
 
 export function diskUsedPercent(equipo?: EquipoAgentFull | null) {

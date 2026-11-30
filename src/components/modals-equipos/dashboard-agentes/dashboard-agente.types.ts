@@ -2,7 +2,8 @@
 export type DashboardEstadoAgente =
     | "ACTIVO"
     | "SIN_CONEXION"
-    | "SIN_AGENTE";
+    | "SIN_AGENTE"
+    | "DESINSTALADO";
 
 export type DashboardEstadoOneDrive =
     | "OPERATIVO"
@@ -54,6 +55,13 @@ export interface DashboardAgenteItem {
         instalado: boolean;
         estadoGuardado: string;
         estado: DashboardEstadoAgente;
+        /** TOKEN = token propio del equipo; KEY_GLOBAL = key antigua; null = sin agente / desinstalado */
+        autenticacion?: "TOKEN" | "KEY_GLOBAL" | "REVOCADO" | null;
+        /** Aviso del desinstalador (solo cuando estado = DESINSTALADO) */
+        desinstalado?: {
+            fecha: string;
+            por: string | null;
+        } | null;
         version: string | null;
         /** Plataforma del agente, para comparar contra su versión recomendada */
         plataforma?: "WINDOWS" | "MACOS";
@@ -137,6 +145,10 @@ export interface DashboardAgenteResponse {
         horasSinConexion: number;
         versionAgenteRecomendada: string | null;
         versionAgenteRecomendadaMac?: string | null;
+        /** Cada cuántos días envía inventario el agente (AGENT_INTERVALO_ENVIO_DIAS) */
+        intervaloEnvioDias?: number;
+        /** AGENT_UPDATE_MODO: OFF | PILOTO | TODOS */
+        actualizacionAutomatica?: "OFF" | "PILOTO" | "TODOS";
         tiposPcIncluidos?: string[];
         estadosFueraDeOperacion?: string[];
 
@@ -160,6 +172,10 @@ export interface DashboardAgenteResponse {
         agentesActivos: number;
         agentesSinConexion: number;
         equiposSinAgente: number;
+        /** Opcional: backends anteriores no lo envían */
+        agentesDesinstalados?: number;
+        /** Agentes que envían con la key global antigua (aún sin token propio) */
+        agentesKeyGlobal?: number;
         agentesDesactualizados: number;
         pendientesClasificacion: number;
 

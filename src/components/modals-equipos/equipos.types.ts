@@ -405,7 +405,8 @@ export type EstadoAgente =
   | "ACTIVO"
   | "SIN_CONEXION"
   | "ADVERTENCIA"
-  | "CRITICO";
+  | "CRITICO"
+  | "DESINSTALADO";
 
 export type EquipoAgentFull = EquipoRow & {
   hostname?: string | null;

@@ -37,6 +37,7 @@ import {
     ComputerDesktopIcon,
     CpuChipIcon,
     ExclamationTriangleIcon,
+    NoSymbolIcon,
     ShieldCheckIcon,
     SignalSlashIcon,
 } from "@heroicons/react/24/outline";
@@ -54,6 +55,10 @@ import type {
 } from "./dashboard-agente.types";
 
 import { EquiposFueraDashboard } from "./EquiposFueraDashboard";
+import {
+    AutenticacionAgente,
+    CodigoInstalacionModal,
+} from "./CodigoInstalacionModal";
 
 import axios from "axios";
 
@@ -84,7 +89,8 @@ type FiltroLocal =
     | "OD_ALERTAS"
     | "OD_INESTABLE"
     | "HOSTNAME_NO_ESTANDAR"
-    | "HOSTNAME_REPETIDO";
+    | "HOSTNAME_REPETIDO"
+    | "KEY_GLOBAL";
 
 /* Cada card del dashboard aplica uno de estos filtros al hacer clic. */
 type FiltroCard =
@@ -94,6 +100,7 @@ type FiltroCard =
     | "AGENTE_ACTIVO"
     | "SIN_CONEXION"
     | "SIN_AGENTE"
+    | "DESINSTALADO"
     | "DESACTUALIZADO"
     | "OD_OPERATIVO"
     | "OD_ALERTAS"
@@ -102,7 +109,8 @@ type FiltroCard =
     | "OD_ESTABLE"
     | "OD_INESTABLE"
     | "HOSTNAME_NO_ESTANDAR"
-    | "HOSTNAME_REPETIDO";
+    | "HOSTNAME_REPETIDO"
+    | "KEY_GLOBAL";
 
 type FiltrosCards = {
     estadoAgente: "TODOS" | DashboardEstadoAgente;
@@ -127,6 +135,7 @@ const FILTRO_POR_CARD: Record<FiltroCard, Partial<FiltrosCards>> = {
     AGENTE_ACTIVO: { estadoAgente: "ACTIVO" },
     SIN_CONEXION: { estadoAgente: "SIN_CONEXION" },
     SIN_AGENTE: { estadoAgente: "SIN_AGENTE" },
+    DESINSTALADO: { estadoAgente: "DESINSTALADO" },
     DESACTUALIZADO: { filtroLocal: "DESACTUALIZADO" },
     OD_OPERATIVO: { estadoOneDrive: "OPERATIVO" },
     OD_ALERTAS: { filtroLocal: "OD_ALERTAS" },
@@ -134,6 +143,7 @@ const FILTRO_POR_CARD: Record<FiltroCard, Partial<FiltrosCards>> = {
     OD_SIN_INFO: { estadoOneDrive: "SIN_INFORMACION" },
     OD_ESTABLE: { saludOneDrive: "ESTABLE" },
     OD_INESTABLE: { filtroLocal: "OD_INESTABLE" },
+    KEY_GLOBAL: { filtroLocal: "KEY_GLOBAL" },
     HOSTNAME_NO_ESTANDAR: { filtroLocal: "HOSTNAME_NO_ESTANDAR" },
     HOSTNAME_REPETIDO: { filtroLocal: "HOSTNAME_REPETIDO" },
 };
@@ -157,6 +167,7 @@ const ORDEN_ESTADO_AGENTE: Record<string, number> = {
     ACTIVO: 0,
     SIN_CONEXION: 1,
     SIN_AGENTE: 2,
+    DESINSTALADO: 3,
 };
 
 const ORDEN_SALUD: Record<string, number> = {
@@ -335,14 +346,19 @@ function getAgentStateLabel(estado: DashboardEstadoAgente) {
         ACTIVO: "Activo",
         SIN_CONEXION: "Sin conexión",
         SIN_AGENTE: "Sin agente",
+        DESINSTALADO: "Desinstalado",
     };
 
-    return labels[estado];
+    return labels[estado] ?? estado;
 }
 
 function getAgentStateClass(estado: DashboardEstadoAgente) {
     if (estado === "ACTIVO") {
         return "border-emerald-200 bg-emerald-50 text-emerald-700";
+    }
+
+    if (estado === "DESINSTALADO") {
+        return "border-violet-200 bg-violet-50 text-violet-700";
     }
 
     if (estado === "SIN_CONEXION") {
@@ -1141,6 +1157,8 @@ function EquipoExpandedDetail({
 }: {
     item: DashboardAgenteItem;
 }) {
+    const { user } = useAuth();
+    const esAdmin = ["ADMIN", "ADMINISTRACION"].includes(String(user?.rol ?? ""));
     return (
         <div
             className="
@@ -1182,6 +1200,27 @@ function EquipoExpandedDetail({
                             }
                         />
                     )}
+                    {item.agente.desinstalado && (
+                        <DetailField
+                            label="Agente desinstalado"
+                            value={
+                                `${formatDateTimeCL(item.agente.desinstalado.fecha)}` +
+                                (item.agente.desinstalado.por
+                                    ? ` · por ${item.agente.desinstalado.por}`
+                                    : "")
+                            }
+                        />
+                    )}
+                    <DetailField
+                        label="Autenticación"
+                        value={
+                            <AutenticacionAgente
+                                idEquipo={item.idEquipo}
+                                autenticacion={item.agente.autenticacion}
+                                puedeRevocar={esAdmin}
+                            />
+                        }
+                    />
                     {/* Serial registrado para identificar físicamente el equipo. */}
                     <DetailField
                         label="Serial"
@@ -1609,6 +1648,10 @@ function TableSkeleton() {
 
 export default function DashboardAgentesPage() {
     const { user, isCliente } = useAuth();
+
+    /* Códigos de instalación del agente: ADMIN y TECNICO (mismos roles que el backend) */
+    const puedeGenerarCodigos = ["ADMIN", "ADMINISTRACION", "TECNICO"].includes(String(user?.rol ?? ""));
+    const [codigosAbierto, setCodigosAbierto] = useState(false);
 
     /*
  * Cantidad de equipos visibles por página.
@@ -2344,6 +2387,14 @@ export default function DashboardAgentesPage() {
 
                 {
                     Indicador:
+                        "Agentes desinstalados",
+
+                    Valor:
+                        resumen.agentesDesinstalados ?? 0,
+                },
+
+                {
+                    Indicador:
                         "Agentes desactualizados",
 
                     Valor:
@@ -2712,6 +2763,10 @@ export default function DashboardAgentesPage() {
                 return Boolean(item.hostnameControl?.repetido);
             }
 
+            if (filtroLocal === "KEY_GLOBAL") {
+                return item.agente.autenticacion === "KEY_GLOBAL";
+            }
+
             return true;
         });
 
@@ -2832,6 +2887,24 @@ export default function DashboardAgentesPage() {
                                             Limpiar filtros
                                         </Button>
                                     </Badge>
+
+                                    {puedeGenerarCodigos ? (
+                                        <>
+                                            <Button
+                                                size="large"
+                                                onClick={() => setCodigosAbierto(true)}
+                                                block
+                                                className="sm:!w-auto"
+                                            >
+                                                Código de instalación
+                                            </Button>
+
+                                            <CodigoInstalacionModal
+                                                open={codigosAbierto}
+                                                onClose={() => setCodigosAbierto(false)}
+                                            />
+                                        </>
+                                    ) : null}
 
                                     {/* Recarga conservando todos los filtros seleccionados. */}
                                     <Button
@@ -2988,6 +3061,10 @@ export default function DashboardAgentesPage() {
                                             {
                                                 label: "Sin agente",
                                                 value: "SIN_AGENTE",
+                                            },
+                                            {
+                                                label: "Agente desinstalado",
+                                                value: "DESINSTALADO",
                                             },
                                         ]}
                                     />
@@ -3185,7 +3262,7 @@ export default function DashboardAgentesPage() {
                             <KpiCard
                                 icon={CheckCircleIcon}
                                 label="Agentes activos"
-                                tooltip="El agente reportó dentro del umbral configurado. El agente corre cada 14 días; el umbral deja una semana de margen."
+                                tooltip={`El agente reportó dentro del umbral configurado. Envía inventario cada ${data?.configuracion.intervaloEnvioDias ?? 7} días; el umbral deja una semana de margen.`}
                                 {...cardFiltro("AGENTE_ACTIVO")}
                                 value={summary.agentesActivos}
                                 tone="positive"
@@ -3218,6 +3295,26 @@ export default function DashboardAgentesPage() {
                                         : "neutral"
                                 }
                                 context="Equipos que nunca han enviado inventario mediante el agente."
+                            />
+
+                            <KpiCard
+                                icon={NoSymbolIcon}
+                                label="Desinstalados"
+                                tooltip="El desinstalador del agente avisó al CRM. No cuentan como «Sin conexión». Si el agente se vuelve a instalar y envía inventario, pasan a activos."
+                                {...cardFiltro("DESINSTALADO")}
+                                value={summary.agentesDesinstalados ?? 0}
+                                tone="neutral"
+                                context="Agente retirado con el desinstalador."
+                            />
+
+                            <KpiCard
+                                icon={ShieldCheckIcon}
+                                label="Key antigua"
+                                tooltip="Agentes que todavía envían con la key global de las versiones anteriores. Pasan a token propio cuando se actualizan a la 12.1 o superior. Cuando queden pocos, se puede retirar la key global."
+                                {...cardFiltro("KEY_GLOBAL")}
+                                value={summary.agentesKeyGlobal ?? 0}
+                                tone={(summary.agentesKeyGlobal ?? 0) > 0 ? "warning" : "neutral"}
+                                context="Sin token propio por equipo."
                             />
 
                             <KpiCard
@@ -3428,6 +3525,27 @@ export default function DashboardAgentesPage() {
 
                                     <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                                         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                            Envío y actualización
+                                        </div>
+                                        <div className="mt-0.5 text-sm text-slate-700">
+                                            Inventario cada{" "}
+                                            <span className="font-semibold text-slate-900">
+                                                {data?.configuracion.intervaloEnvioDias ?? 7} días
+                                            </span>
+                                            {" · "}
+                                            Actualización automática:{" "}
+                                            <span className="font-semibold text-slate-900">
+                                                {{
+                                                    OFF: "desactivada",
+                                                    PILOTO: "piloto",
+                                                    TODOS: "todos los equipos",
+                                                }[data?.configuracion.actualizacionAutomatica ?? "OFF"]}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                             OneDrive operativo
                                         </div>
                                         <div className="mt-0.5 text-sm text-slate-700">
@@ -3505,6 +3623,7 @@ export default function DashboardAgentesPage() {
                                                     OD_INESTABLE: "OneDrive intermitente o con fallas",
                                                     HOSTNAME_NO_ESTANDAR: "hostname no estándar",
                                                     HOSTNAME_REPETIDO: "hostname repetido",
+                                                    KEY_GLOBAL: "agentes con key antigua",
                                                 }[filtroLocal]
                                             }{" "}
                                             ✕
@@ -3841,6 +3960,16 @@ export default function DashboardAgentesPage() {
                                                                     .version ||
                                                                     "Sin versión"}
                                                             </div>
+
+                                                            {item.agente.autenticacion === "KEY_GLOBAL" ? (
+                                                                <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                                                    key antigua
+                                                                </div>
+                                                            ) : item.agente.autenticacion === "REVOCADO" ? (
+                                                                <div className="mt-0.5 text-[11px] font-medium text-rose-700">
+                                                                    token revocado
+                                                                </div>
+                                                            ) : null}
                                                         </td>
 
                                                         <td className="px-4 py-3 text-xs text-slate-600">

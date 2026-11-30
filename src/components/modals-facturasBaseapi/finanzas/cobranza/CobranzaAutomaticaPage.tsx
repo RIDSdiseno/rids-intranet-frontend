@@ -935,7 +935,6 @@ function ConfiguracionCobranza({
                             {
                                 id: "envioAutomatico",
                                 label: "Envío automático",
-                                ayuda: "A la hora de envío, manda los preparados. Mientras Duemint siga cobrando, los clientes reciben ambos correos.",
                             },
                             { id: "adjuntarPdf", label: "Adjuntar PDF de las facturas", ayuda: "En los correos consolidados, hasta 10 PDF o 2,5 MB." },
                         ] as const
@@ -944,7 +943,6 @@ function ConfiguracionCobranza({
                             <Switch checked={form[s.id]} disabled={!puedeEditar} onChange={(v) => setForm((f) => ({ ...f, [s.id]: v }))} />
                             <div>
                                 <div className="text-sm font-semibold text-slate-800">{s.label}</div>
-                                <div className="text-[11px] text-slate-500">{s.ayuda}</div>
                             </div>
                         </div>
                     ))}

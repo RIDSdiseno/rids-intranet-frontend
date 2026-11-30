@@ -14,6 +14,7 @@ import {
     getEstadoEquipoLabel,
     toUC,
     agenteEstadoClasses,
+    agenteEstadoLabel,
     diskUsedPercent,
     getAgentEventMetadata,
     getTecnicoInstaladorLabel,
@@ -114,6 +115,12 @@ function getAgentEventLabel(
 
         AGENT_UNINSTALLED:
             "Agente desinstalado",
+
+        AGENTE_DESINSTALADO:
+            "Agente desinstalado",
+
+        HOSTNAME_RENOMBRADO:
+            "Hostname renombrado",
 
         AGENT_ERROR:
             "Error del agente",
@@ -739,7 +746,11 @@ export default function EquipoViewModal({
 
     if (!open || !row) return null;
 
-    const latestAgentEvent = viewAgent?.agenteEventos?.[0] as
+    const latestAgentEvent = viewAgent?.agenteEventos?.find(
+        (ev) =>
+            ev.tipo !== "AGENTE_DESINSTALADO" &&
+            ev.tipo !== "HOSTNAME_RENOMBRADO"
+    ) as
         | { metadata?: unknown }
         | undefined;
 
@@ -754,10 +765,28 @@ export default function EquipoViewModal({
     const agenteLastSeenAt = viewAgent?.lastSeenAt || row.lastSeenAt;
     const agenteInstalado = Boolean(agenteLastSeenAt);
 
+    // El backend ya entrega el estado con el mismo criterio que el dashboard
     const agenteEstado =
         viewAgent?.estadoAgente ||
         row.estadoAgente ||
         (agenteInstalado ? "ACTIVO" : "SIN_AGENTE");
+
+    const eventoDesinstalacion =
+        agenteEstado === "DESINSTALADO"
+            ? viewAgent?.agenteEventos?.find(
+                (ev) => ev.tipo === "AGENTE_DESINSTALADO"
+            )
+            : undefined;
+
+    const desinstaladoPor = (() => {
+        const meta = eventoDesinstalacion?.metadata as
+            | Record<string, { after?: unknown } | undefined>
+            | null
+            | undefined;
+        const valor = meta?.["Desinstalado por"]?.after;
+
+        return typeof valor === "string" ? valor : null;
+    })();
 
     const agenteVersion = viewAgent?.agenteVersion || row.agenteVersion;
     const agenteHostname = viewAgent?.hostname || row.hostname;
@@ -1539,7 +1568,7 @@ export default function EquipoViewModal({
                                                         agenteEstadoClasses(agenteEstado)
                                                     )}
                                                 >
-                                                    {agenteEstado}
+                                                    {agenteEstadoLabel(agenteEstado)}
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-500">
@@ -1554,8 +1583,15 @@ export default function EquipoViewModal({
                                                     Estado
                                                 </div>
                                                 <div className="mt-1 font-semibold text-slate-800">
-                                                    {agenteInstalado ? agenteEstado : "Sin registro"}
+                                                    {agenteInstalado ? agenteEstadoLabel(agenteEstado) : "Sin registro"}
                                                 </div>
+
+                                                {eventoDesinstalacion ? (
+                                                    <div className="mt-1 text-xs text-slate-500">
+                                                        {formatDateTimeCL(eventoDesinstalacion.createdAt)}
+                                                        {desinstaladoPor ? ` · por ${desinstaladoPor}` : ""}
+                                                    </div>
+                                                ) : null}
                                             </div>
 
                                             <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">

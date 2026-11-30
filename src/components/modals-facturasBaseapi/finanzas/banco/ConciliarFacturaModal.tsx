@@ -12,6 +12,7 @@ import { api } from "../../../../api/api";
 
 import type { DocumentoCxc, EmpresaCxc } from "../cxc.types";
 import AsignarMovimientoModal from "./AsignarMovimientoModal";
+import AvisoContactosCliente from "../clientes/AvisoContactosCliente";
 import type { MovimientoBanco, MovimientosResponse } from "./banco.types";
 
 function formatCLP(value: number) {
@@ -202,6 +203,7 @@ const ConciliarFacturaModal: React.FC<Props> = ({ empresa, documento, onClose, o
                                 Avisar al cliente si queda pagada («Pago recibido» a sus contactos de Cobranza)
                             </label>
                         )}
+                        {!pagada && <AvisoContactosCliente rut={documento.rutContraparte} avisar={avisarCliente} />}
                     </div>
 
                     <div className="relative">

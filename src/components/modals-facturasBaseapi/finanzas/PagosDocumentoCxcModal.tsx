@@ -11,6 +11,7 @@ import { CheckCircle2, Trash2, Wallet, X } from "lucide-react";
 import { api } from "../../../api/api";
 
 import type { DocumentoCxc, EmpresaCxc, PagosDocumentoCxc } from "./cxc.types";
+import AvisoContactosCliente from "./clientes/AvisoContactosCliente";
 
 /* =========================================================
    HELPERS
@@ -51,7 +52,7 @@ export const FORMAS_PAGO = [
 ];
 
 const inputClase =
-    "h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100";
+    "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100";
 
 /* =========================================================
    COMPONENTE
@@ -175,9 +176,9 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                 if (e.target === e.currentTarget && !guardando) onClose();
             }}
         >
-            <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                    <h3 className="flex items-center gap-2 text-sm font-black text-slate-900">
+            <div className="flex max-h-[100vh] w-full max-w-2xl flex-col rounded-3xl bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                    <h3 className="flex items-center gap-2 text-base font-black text-slate-900">
                         <Wallet size={16} className="text-cyan-600" /> Pagos · {documento.tipoDoc}-{documento.folio}
                     </h3>
                     <button type="button" onClick={onClose} disabled={guardando} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Cerrar">
@@ -185,8 +186,8 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                     </button>
                 </div>
 
-                <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
-                    <div className="text-xs font-bold text-slate-800">{documento.razonSocial ?? "—"}</div>
+                <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                    <div className="text-sm font-bold text-slate-800">{documento.razonSocial ?? "—"}</div>
 
                     {cargando && !pagos && <div className="py-6 text-center text-xs text-slate-400">Cargando pagos...</div>}
                     {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</div>}
@@ -194,7 +195,7 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                     {pagos && (
                         <>
                             {/* Montos */}
-                            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-4">
                                 <Dato label="Monto" valor={formatCLP(pagos.montoOriginal)} />
                                 <Dato label="Notas de crédito" valor={pagos.montoNotasCredito ? `− ${formatCLP(pagos.montoNotasCredito)}` : "—"} />
                                 <Dato label="Abonado" valor={pagos.montoAbonado ? `− ${formatCLP(pagos.montoAbonado)}` : "—"} />
@@ -202,7 +203,7 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                             </div>
 
                             {pagos.conciliada && (
-                                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
                                     <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
                                     <span>
                                         Pagada el <strong>{formatFecha(pagos.conciliadoAt)}</strong>
@@ -214,22 +215,22 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
 
                             {/* Abonos */}
                             <div>
-                                <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Abonos registrados</div>
+                                <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Abonos registrados</div>
                                 {pagos.abonos.length === 0 ? (
-                                    <div className="text-xs text-slate-400">Sin abonos.</div>
+                                    <div className="text-sm text-slate-400">Sin abonos.</div>
                                 ) : (
                                     <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                                         {pagos.abonos.map((a) => (
-                                            <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                            <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                                                 <div className="min-w-0">
                                                     <div className="font-bold text-slate-900">{formatCLP(a.monto)}</div>
-                                                    <div className="text-[10px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         {formatFecha(a.fechaPago)}
                                                         {a.formaPago ? ` · ${a.formaPago}` : ""}
                                                         {a.origen !== "MANUAL" ? ` · ${a.origen.toLowerCase()}` : ""}
                                                         {a.responsable ? ` · ${a.responsable}` : ""}
                                                     </div>
-                                                    {a.observacion && <div className="truncate text-[10px] text-slate-400">{a.observacion}</div>}
+                                                    {a.observacion && <div className="truncate text-xs text-slate-400">{a.observacion}</div>}
                                                 </div>
                                                 {borrarId === a.id ? (
                                                     <span className="flex shrink-0 items-center gap-1">
@@ -265,11 +266,11 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
 
                             {/* Registrar */}
                             {!pagos.conciliada && pagos.pendiente > 0 && (
-                                <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Registrar pago</div>
-                                    <div className="grid grid-cols-2 gap-2">
+                                <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+                                    <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Registrar pago</div>
+                                    <div className="grid grid-cols-2 gap-3">
                                         <label className="block">
-                                            <span className="mb-1 block text-[10px] font-bold text-slate-500">Monto</span>
+                                            <span className="mb-1 block text-xs font-bold text-slate-500">Monto</span>
                                             <input
                                                 inputMode="numeric"
                                                 value={monto}
@@ -281,12 +282,12 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                                             />
                                         </label>
                                         <label className="block">
-                                            <span className="mb-1 block text-[10px] font-bold text-slate-500">Fecha de pago</span>
+                                            <span className="mb-1 block text-xs font-bold text-slate-500">Fecha de pago</span>
                                             <input type="date" value={fechaPago} max={hoyChile()} onChange={(e) => setFechaPago(e.target.value)} className={inputClase} />
                                         </label>
                                     </div>
                                     <label className="block">
-                                        <span className="mb-1 block text-[10px] font-bold text-slate-500">Forma de pago</span>
+                                        <span className="mb-1 block text-xs font-bold text-slate-500">Forma de pago</span>
                                         <select value={formaPago} onChange={(e) => setFormaPago(e.target.value)} className={inputClase}>
                                             {FORMAS_PAGO.map((f) => (
                                                 <option key={f.value} value={f.value}>
@@ -296,17 +297,18 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                                         </select>
                                     </label>
                                     <label className="block">
-                                        <span className="mb-1 block text-[10px] font-bold text-slate-500">Observación (opcional)</span>
+                                        <span className="mb-1 block text-xs font-bold text-slate-500">Observación (opcional)</span>
                                         <input value={observacion} onChange={(e) => setObservacion(e.target.value)} className={inputClase} />
                                     </label>
                                     {esTotal && (
-                                        <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
-                                            <input type="checkbox" checked={avisarCliente} onChange={(e) => setAvisarCliente(e.target.checked)} className="h-3.5 w-3.5 accent-emerald-600" />
+                                        <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+                                            <input type="checkbox" checked={avisarCliente} onChange={(e) => setAvisarCliente(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
                                             Avisar al cliente («Pago recibido» a sus contactos de Cobranza)
                                         </label>
                                     )}
+                                    {esTotal && <AvisoContactosCliente rut={documento.rutContraparte} avisar={avisarCliente} />}
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className={`text-[11px] ${montoNumero > pagos.pendiente ? "font-semibold text-red-600" : "text-slate-500"}`}>
+                                        <span className={`text-sm ${montoNumero > pagos.pendiente ? "font-semibold text-red-600" : "text-slate-500"}`}>
                                             {montoNumero > pagos.pendiente
                                                 ? "El monto supera lo pendiente."
                                                 : esTotal
@@ -319,7 +321,7 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
                                             type="button"
                                             onClick={() => void registrar()}
                                             disabled={guardando || !fechaPago || montoNumero <= 0 || montoNumero > pagos.pendiente}
-                                            className="shrink-0 rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-500 disabled:opacity-60"
+                                            className="shrink-0 rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-cyan-500 disabled:opacity-60"
                                         >
                                             {guardando ? "Guardando..." : esTotal ? "Registrar pago" : "Registrar abono"}
                                         </button>
@@ -336,8 +338,8 @@ const PagosDocumentoCxcModal: React.FC<Props> = ({ empresa, documento, onClose, 
 
 const Dato: React.FC<{ label: string; valor: string; clase?: string }> = ({ label, valor, clase = "" }) => (
     <div>
-        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
-        <div className={`font-black text-slate-900 ${clase}`}>{valor}</div>
+        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
+        <div className={`text-base font-black text-slate-900 ${clase}`}>{valor}</div>
     </div>
 );
 

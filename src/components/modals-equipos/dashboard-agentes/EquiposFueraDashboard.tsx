@@ -25,12 +25,14 @@ const ESTADO_AGENTE_LABEL: Record<string, string> = {
     ACTIVO: "Activo",
     SIN_CONEXION: "Sin conexión",
     SIN_AGENTE: "Sin agente",
+    DESINSTALADO: "Desinstalado",
 };
 
 const ESTADO_AGENTE_CLASS: Record<string, string> = {
     ACTIVO: "bg-emerald-50 text-emerald-700 border-emerald-200",
     SIN_CONEXION: "bg-amber-50 text-amber-700 border-amber-200",
     SIN_AGENTE: "bg-slate-50 text-slate-600 border-slate-200",
+    DESINSTALADO: "bg-violet-50 text-violet-700 border-violet-200",
 };
 
 function etiqueta(valor: string | null | undefined): string {
