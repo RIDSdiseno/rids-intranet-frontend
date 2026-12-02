@@ -532,6 +532,31 @@ export type ListSolicitantesResponse = {
   }>;
 };
 
+/** Foto del equipo tomada por Mant.General (metricas.inicio / metricas.final). */
+export type MetricasMantencionFoto = {
+  discoLibreGB?: number | null;
+  discoTotalGB?: number | null;
+  discoLibrePct?: number | null;
+  defenderActivo?: boolean | null;
+  defenderTiempoReal?: boolean | null;
+  defenderFirmasDias?: number | null;
+  reinicioPendiente?: boolean | null;
+  diasEncendido?: number | null;
+  windowsActivado?: boolean | null;
+  bateriaPresente?: boolean | null;
+  bateriaSaludPct?: number | null;
+};
+
+/** EquipoMantencion.metricas (versión 1). Todo puede venir en null. */
+export type MetricasMantencionGeneral = {
+  version?: number;
+  inicio?: MetricasMantencionFoto | null;
+  final?: MetricasMantencionFoto | null;
+  temporales?: { eliminados?: number | null; liberadoMB?: number | null } | null;
+  actualizaciones?: { windowsUpdate?: number | null; winget?: number | null } | null;
+  tareas?: Array<{ titulo?: string; codigo?: number | null; segundos?: number | null }>;
+};
+
 export type EquipoMantencion = {
   id: number;
   equipoId: number;
@@ -566,6 +591,7 @@ export type EquipoMantencion = {
   marca?: string | null;
   modelo?: string | null;
   agenteVersion?: string | null;
+  metricas?: MetricasMantencionGeneral | null;
 
   createdAt: string;
 };

@@ -33,7 +33,8 @@ import type {
     EquipoMantencion,
     HostnameSugerido,
 } from "./equipos.types";
-import { http } from "../../service/http";
+import { api } from "../../api/api";
+import MetricasMantencionPanel from "./MetricasMantencionPanel";
 
 import type { TipoEquipoValue } from "../modals-gestioo/types";
 import { TipoEquipoLabel } from "../modals-gestioo/types";
@@ -676,7 +677,7 @@ export default function EquipoViewModal({
             setViewAgent(null);
 
             try {
-                const res = await http.get(`/equipos/agent/${idEquipo}`, {
+                const res = await api.get(`/equipos/agent/${idEquipo}`, {
                     signal: c.signal,
                 });
 
@@ -699,7 +700,7 @@ export default function EquipoViewModal({
             setMantenciones([]);
 
             try {
-                const res = await http.get(
+                const res = await api.get(
                     `/equipos/equipos-mantencion/${idEquipo}/mantenciones`,
                     {
                         signal: c.signal,
@@ -725,7 +726,7 @@ export default function EquipoViewModal({
             setHostnameCopiado(false);
 
             try {
-                const res = await http.get(
+                const res = await api.get(
                     `/equipos/${idEquipo}/hostname-sugerido`,
                     { signal: c.signal }
                 );
@@ -3495,6 +3496,11 @@ export default function EquipoViewModal({
                                                                     mantencion.tareasConError
                                                                 );
 
+                                                                // Con métricas, el detalle por tarea reemplaza a las dos listas.
+                                                                const tareasMetricas = mantencion.metricas?.tareas;
+                                                                const tieneDetallePorTarea =
+                                                                    Array.isArray(tareasMetricas) && tareasMetricas.length > 0;
+
                                                                 return (
                                                                     <article
                                                                         key={mantencion.id}
@@ -3531,7 +3537,9 @@ export default function EquipoViewModal({
                                                                                 <p className="mt-2 text-xs text-slate-500">
                                                                                     Ejecutada desde{" "}
                                                                                     <span className="font-semibold">
-                                                                                        {mantencion.origen || "RIDS-Mant.General"}
+                                                                                        {!mantencion.origen || mantencion.origen === "MANT_GENERAL_RIDS"
+                                                                                            ? "RIDS-Mant.General"
+                                                                                            : mantencion.origen}
                                                                                     </span>
                                                                                 </p>
                                                                             </div>
@@ -3597,55 +3605,62 @@ export default function EquipoViewModal({
                                                                             </div>
                                                                         </div>
 
-                                                                        <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                                                                            <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
-                                                                                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                                                                    Tareas realizadas ({tareasRealizadas.length})
+                                                                        <MetricasMantencionPanel
+                                                                            metricas={mantencion.metricas}
+                                                                            mantencionId={mantencion.id}
+                                                                        />
+
+                                                                        {!tieneDetallePorTarea ? (
+                                                                            <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                                                                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                                                                                    <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                                                        Tareas realizadas ({tareasRealizadas.length})
+                                                                                    </div>
+
+                                                                                    {tareasRealizadas.length > 0 ? (
+                                                                                        <ul className="space-y-1 text-sm text-slate-700">
+                                                                                            {tareasRealizadas.map((tarea, index) => (
+                                                                                                <li
+                                                                                                    key={`${mantencion.id}-ok-${index}`}
+                                                                                                    className="flex gap-2"
+                                                                                                >
+                                                                                                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                                                                                    <span>{tarea}</span>
+                                                                                                </li>
+                                                                                            ))}
+                                                                                        </ul>
+                                                                                    ) : (
+                                                                                        <div className="text-sm text-slate-500">
+                                                                                            Sin tareas registradas.
+                                                                                        </div>
+                                                                                    )}
                                                                                 </div>
 
-                                                                                {tareasRealizadas.length > 0 ? (
-                                                                                    <ul className="space-y-1 text-sm text-slate-700">
-                                                                                        {tareasRealizadas.map((tarea, index) => (
-                                                                                            <li
-                                                                                                key={`${mantencion.id}-ok-${index}`}
-                                                                                                className="flex gap-2"
-                                                                                            >
-                                                                                                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                                                                                                <span>{tarea}</span>
-                                                                                            </li>
-                                                                                        ))}
-                                                                                    </ul>
-                                                                                ) : (
-                                                                                    <div className="text-sm text-slate-500">
-                                                                                        Sin tareas registradas.
+                                                                                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                                                                                    <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                                                        Tareas con error ({tareasConError.length})
                                                                                     </div>
-                                                                                )}
-                                                                            </div>
 
-                                                                            <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
-                                                                                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                                                                    Tareas con error ({tareasConError.length})
+                                                                                    {tareasConError.length > 0 ? (
+                                                                                        <ul className="space-y-1 text-sm text-rose-700">
+                                                                                            {tareasConError.map((tarea, index) => (
+                                                                                                <li
+                                                                                                    key={`${mantencion.id}-err-${index}`}
+                                                                                                    className="flex gap-2"
+                                                                                                >
+                                                                                                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+                                                                                                    <span>{tarea}</span>
+                                                                                                </li>
+                                                                                            ))}
+                                                                                        </ul>
+                                                                                    ) : (
+                                                                                        <div className="text-sm text-slate-500">
+                                                                                            Sin errores registrados.
+                                                                                        </div>
+                                                                                    )}
                                                                                 </div>
-
-                                                                                {tareasConError.length > 0 ? (
-                                                                                    <ul className="space-y-1 text-sm text-rose-700">
-                                                                                        {tareasConError.map((tarea, index) => (
-                                                                                            <li
-                                                                                                key={`${mantencion.id}-err-${index}`}
-                                                                                                className="flex gap-2"
-                                                                                            >
-                                                                                                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
-                                                                                                <span>{tarea}</span>
-                                                                                            </li>
-                                                                                        ))}
-                                                                                    </ul>
-                                                                                ) : (
-                                                                                    <div className="text-sm text-slate-500">
-                                                                                        Sin errores registrados.
-                                                                                    </div>
-                                                                                )}
                                                                             </div>
-                                                                        </div>
+                                                                        ) : null}
 
                                                                         {mantencion.reporteTexto ? (
                                                                             <details className="mt-4 rounded-xl border border-slate-200 bg-white px-3 py-3">
