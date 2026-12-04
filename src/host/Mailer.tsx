@@ -20,6 +20,7 @@ import {
   FileImageOutlined,
   EditOutlined,
   AppstoreOutlined,
+  ClockCircleOutlined,
 } from "@ant-design/icons";
 
 import {
@@ -39,7 +40,10 @@ import {
   getEstadoEnvioMasivo,
   getSolicitantesMailer,
   getTecnicosMailer,
-  getFirmaRemitente
+  getFirmaRemitente,
+  getPlantillaCorreo,
+  crearCorreoProgramado,
+  actualizarCorreoProgramado,
 } from "../components/modals-mailer/mailer.api";
 
 import type {
@@ -51,11 +55,14 @@ import type {
   SendMode,
   SolicitanteMailer,
   TecnicoMailer,
-  FirmaRemitenteMailer
+  FirmaRemitenteMailer,
+  CorreoProgramadoDetalle,
+  CorreoProgramadoPayload,
 } from "../components/modals-mailer/mailer.types";
 
 import MailerPlantillasModal from "../components/modals-mailer/MailerPlantillasModal";
-
+import ProgramarEnvioModal from "../components/modals-mailer/ProgramarEnvioModal";
+import CorreosProgramadosDrawer from "../components/modals-mailer/CorreosProgramadosDrawer";
 
 // =====================================================
 // HELPERS
@@ -616,6 +623,23 @@ export default function Mailer() {
     >(
       null
     );
+
+  // =================================================
+  // ENVÍOS PROGRAMADOS
+  // =================================================
+
+  const [programarOpen, setProgramarOpen] =
+    useState(false);
+
+  const [programadosOpen, setProgramadosOpen] =
+    useState(false);
+
+  const [guardandoProgramado, setGuardandoProgramado] =
+    useState(false);
+
+  /* Envío programado cargado en el editor para editarlo */
+  const [programadoEditando, setProgramadoEditando] =
+    useState<{ id: number; programadoPara: string } | null>(null);
 
   // =================================================
   // HTML RIDS
@@ -1338,6 +1362,10 @@ export default function Mailer() {
       null
     );
 
+    setProgramadoEditando(
+      null
+    );
+
     if (
       editorRef.current
     ) {
@@ -2001,6 +2029,190 @@ export default function Mailer() {
   // ENVÍO
   // =================================================
 
+  // =================================================
+  // ENVÍOS PROGRAMADOS
+  // =================================================
+
+  /** Destinatarios "según lo elegido": empresas (se recalculan al enviar), excluidos, personas sueltas y técnicos. */
+  function destinatariosProgramados() {
+    const empresasElegidas =
+      new Set(empresaIds);
+
+    const enEmpresaElegida = (
+      item: SolicitanteMailer
+    ) =>
+      item.empresa?.id_empresa !== undefined &&
+      empresasElegidas.has(item.empresa.id_empresa);
+
+    return {
+      empresaIds,
+      excluidosIds: solicitantes
+        .filter((item) => enEmpresaElegida(item) && !selected[item.id_solicitante])
+        .map((item) => item.id_solicitante),
+      solicitanteIds: solicitantes
+        .filter((item) => !enEmpresaElegida(item) && selected[item.id_solicitante])
+        .map((item) => item.id_solicitante),
+      tecnicoIds: tecnicos
+        .filter((tecnico) => selected[-tecnico.id_tecnico])
+        .map((tecnico) => tecnico.id_tecnico),
+    };
+  }
+
+  function abrirProgramar() {
+    if (
+      selectedTargets.length === 0 &&
+      empresaIds.length === 0
+    ) {
+      notification.warning({
+        message: "Sin destinatarios",
+        description: "Selecciona al menos una empresa o un destinatario con email válido.",
+      });
+      return;
+    }
+
+    if (!subject.trim()) {
+      notification.warning({
+        message: "Asunto requerido",
+        description: "Debes ingresar un asunto para el correo.",
+      });
+      return;
+    }
+
+    if (
+      contentMode === "PLANTILLA" &&
+      !plantillaSeleccionada
+    ) {
+      notification.warning({
+        message: "Plantilla requerida",
+        description: "Selecciona una plantilla antes de programar.",
+      });
+      return;
+    }
+
+    setProgramarOpen(true);
+  }
+
+  async function guardarProgramado(
+    fechaIso: string
+  ) {
+    setGuardandoProgramado(true);
+
+    try {
+      const payload: CorreoProgramadoPayload = {
+        asunto: subject.trim(),
+        /* Igual que "Enviar con diseño HTML"; con plantilla se usa la vigente al enviar */
+        ...(contentMode === "PLANTILLA" && plantillaSeleccionada
+          ? { plantillaId: plantillaSeleccionada.id }
+          : { bodyHtml: await embedLogoInHtml(fullHtml) }),
+        adjuntos: attachments,
+        editor: {
+          contentMode,
+          content,
+          sendMode: "html",
+        },
+        ...destinatariosProgramados(),
+        programadoPara: fechaIso,
+      };
+
+      const fecha =
+        new Date(fechaIso).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+
+      if (programadoEditando) {
+        await actualizarCorreoProgramado(programadoEditando.id, payload);
+
+        notification.success({
+          message: "Envío programado actualizado",
+          description: `Saldrá el ${fecha}.`,
+        });
+      } else {
+        await crearCorreoProgramado(payload);
+
+        notification.success({
+          message: "Envío programado",
+          description: `Saldrá el ${fecha}. Puedes verlo en «Programados».`,
+        });
+      }
+
+      setProgramarOpen(false);
+      setShowPreview(false);
+      setProgramadoEditando(null);
+    } catch (
+    err: any
+    ) {
+      modal.error({
+        title: "No fue posible programar el envío",
+        content:
+          err?.response?.data?.message ??
+          err?.message ??
+          "Ocurrió un error inesperado.",
+        okText: "Aceptar",
+        centered: true,
+      });
+    } finally {
+      setGuardandoProgramado(false);
+    }
+  }
+
+  /** Carga un envío programado en el editor (contenido, adjuntos y destinatarios). */
+  async function cargarProgramadoEnEditor(
+    detalle: CorreoProgramadoDetalle
+  ) {
+    setSubject(detalle.asunto);
+
+    if (detalle.plantillaId) {
+      try {
+        setPlantillaSeleccionada(await getPlantillaCorreo(detalle.plantillaId));
+        setContentMode("PLANTILLA");
+      } catch {
+        setPlantillaSeleccionada(null);
+        setContentMode("EDITOR");
+
+        notification.warning({
+          message: "La plantilla ya no existe",
+          description: "Elige otra plantilla o escribe el contenido antes de guardar.",
+        });
+      }
+    } else {
+      setPlantillaSeleccionada(null);
+      setContentMode("EDITOR");
+      setContent(detalle.editor?.content ?? detalle.bodyHtml ?? DEFAULT_CONTENT);
+    }
+
+    setAttachments(detalle.adjuntos ?? []);
+
+    const empresasElegidas =
+      new Set(detalle.empresaIds);
+
+    const output: Record<number, boolean> = {};
+
+    solicitantes.forEach((item) => {
+      const enEmpresa =
+        item.empresa?.id_empresa !== undefined &&
+        empresasElegidas.has(item.empresa.id_empresa);
+
+      output[item.id_solicitante] = enEmpresa
+        ? !detalle.excluidosIds.includes(item.id_solicitante)
+        : detalle.solicitanteIds.includes(item.id_solicitante);
+    });
+
+    tecnicos.forEach((tecnico) => {
+      output[-tecnico.id_tecnico] = detalle.tecnicoIds.includes(tecnico.id_tecnico);
+    });
+
+    setShowTecnicos(false);
+    setSearch("");
+    setEmpresaIds(detalle.empresaIds);
+    setSelected(output);
+    setSelectAll(false);
+    setProgramadoEditando({ id: detalle.id, programadoPara: detalle.programadoPara });
+    setProgramadosOpen(false);
+
+    notification.info({
+      message: `Editando el envío programado #${detalle.id}`,
+      description: "Revisa contenido y destinatarios; luego abre la vista previa y usa «Guardar cambios».",
+    });
+  }
+
   async function handleSend(
     mode: SendMode
   ) {
@@ -2569,6 +2781,21 @@ export default function Mailer() {
             <div className="flex items-center gap-2">
 
               <button
+                type="button"
+                onClick={
+                  () =>
+                    setProgramadosOpen(
+                      true
+                    )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-800"
+              >
+                <ClockCircleOutlined />
+
+                Programados
+              </button>
+
+              <button
                 onClick={
                   handleClear
                 }
@@ -2689,7 +2916,7 @@ export default function Mailer() {
                 }
                 className={
                   showTecnicos
-                    ? "h-9 whitespace-nowrap rounded-xl border border-cyan-400 bg-cy    an-50 px-3 text-sm font-semibold text-cyan-700 transition"
+                    ? "h-9 whitespace-nowrap rounded-xl border border-cyan-400 bg-cyan-50 px-3 text-sm font-semibold text-cyan-700 transition"
                     : "h-9 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 transition hover:border-cyan-300"
                 }
               >
@@ -2704,6 +2931,25 @@ export default function Mailer() {
 
         </div>
 
+        {/* EDITANDO UN ENVÍO PROGRAMADO */}
+        {programadoEditando && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Editando el envío programado <b>#{programadoEditando.id}</b> para el{" "}
+              <b>
+                {new Date(programadoEditando.programadoPara).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" })}
+              </b>
+              . Los cambios se guardan desde la vista previa con «Guardar cambios».
+            </span>
+            <button
+              type="button"
+              onClick={() => setProgramadoEditando(null)}
+              className="self-start rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 sm:self-auto"
+            >
+              Dejar de editar
+            </button>
+          </div>
+        )}
 
         {/* ERROR */}
 
@@ -4333,6 +4579,28 @@ export default function Mailer() {
                   </button>
 
 
+                  <button
+                    type="button"
+                    disabled={
+                      isSending ||
+                      guardandoProgramado ||
+                      (
+                        contentMode ===
+                        "PLANTILLA" &&
+                        !plantillaSeleccionada
+                      )
+                    }
+                    onClick={
+                      abrirProgramar
+                    }
+                    className="rounded-xl border border-cyan-300 bg-white px-4 py-2 text-sm font-bold text-cyan-700 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {programadoEditando
+                      ? "Guardar cambios…"
+                      : "Programar…"}
+                  </button>
+
+
                   {contentMode ===
                     "EDITOR" && (
 
@@ -4388,6 +4656,25 @@ export default function Mailer() {
           </div>
 
         )}
+
+        <ProgramarEnvioModal
+          open={programarOpen}
+          valorInicial={programadoEditando?.programadoPara ?? null}
+          editando={programadoEditando !== null}
+          guardando={guardandoProgramado}
+          destinatarios={selectedTargets.length}
+          empresas={empresaIds.length}
+          onCancel={() => setProgramarOpen(false)}
+          onConfirm={(fechaIso:any) => void guardarProgramado(fechaIso)}
+        />
+
+        <CorreosProgramadosDrawer
+          open={programadosOpen}
+          empresas={empresas}
+          editandoId={programadoEditando?.id ?? null}
+          onClose={() => setProgramadosOpen(false)}
+          onEditar={(detalle:any) => void cargarProgramadoEnEditor(detalle)}
+        />
 
         <MailerPlantillasModal
           open={

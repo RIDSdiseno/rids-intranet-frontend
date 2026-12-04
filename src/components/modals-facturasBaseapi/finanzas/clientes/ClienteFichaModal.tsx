@@ -29,8 +29,9 @@ import {
 
 import { api } from "../../../../api/api";
 
-import type { ContactoClienteCxc, DocumentoCxc, EmpresaCxc, EstadoCxc, FichaClienteCxc, FichaClienteCxcResponse } from "../cxc.types";
+import type { ContactoClienteCxc, DocumentoCxc, EmpresaCxc, EstadoCxc, FichaClienteCxc, FichaClienteCxcResponse, TipoEnvioCxc } from "../cxc.types";
 import AccionDocumentoCxc, { type AccionCxc, type TipoAccionCxc } from "./AccionDocumentoCxc";
+import EnviarDocumentosMasivoModal, { BarraEnvioMasivo, resumenEnvioMasivo, seleccionableEnvioMasivo } from "../EnviarDocumentosMasivoModal";
 import { ComportamientoPagoCliente, HistorialEnviosCliente } from "./ClienteActividadTabs";
 
 /* =========================================================
@@ -71,6 +72,8 @@ const inputClase =
     "h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100";
 
 type DocFicha = FichaClienteCxc["documentos"][number];
+
+const claveDocFicha = (doc: DocFicha) => `${doc.empresaKey}-${doc.key}`;
 
 type FormContacto = {
     emailOriginal: string | null;
@@ -128,6 +131,11 @@ const ClienteFichaModal: React.FC<Props> = ({ rut, onClose, onCambio, tabInicial
     const [menuAbierto, setMenuAbierto] = useState<string | null>(null);
     const [accion, setAccion] = useState<AccionCxc | null>(null);
 
+    // Envío masivo (varias facturas del cliente, de una misma empresa)
+    const [seleccionados, setSeleccionados] = useState<Set<string>>(() => new Set());
+    const [envioMasivo, setEnvioMasivo] = useState<TipoEnvioCxc | null>(null);
+    const [masivoEnviado, setMasivoEnviado] = useState(false);
+
     const documentos = useMemo(
         () =>
             (ficha?.documentos ?? [])
@@ -137,6 +145,27 @@ const ClienteFichaModal: React.FC<Props> = ({ rut, onClose, onCambio, tabInicial
     );
 
     useEffect(() => setPagina(1), [filtroDocs, filtroEmpresa]);
+
+    const docsSeleccionados = useMemo(() => (ficha?.documentos ?? []).filter((d) => seleccionados.has(claveDocFicha(d))), [ficha, seleccionados]);
+    const empresaSeleccion = docsSeleccionados[0]?.empresaKey ?? null;
+
+    const toggleSeleccion = (doc: DocFicha) =>
+        setSeleccionados((actual) => {
+            const nuevo = new Set(actual);
+            const clave = claveDocFicha(doc);
+            if (nuevo.has(clave)) nuevo.delete(clave);
+            else nuevo.add(clave);
+            return nuevo;
+        });
+
+    const vencidasVisibles = documentos.filter((d) => d.estado === "VENCIDO" && seleccionableEnvioMasivo(d));
+    const empresasConVencidas = new Set(vencidasVisibles.map((d) => d.empresaKey));
+    const motivoSinVencidas =
+        vencidasVisibles.length === 0
+            ? "No hay facturas vencidas con este filtro."
+            : empresasConVencidas.size > 1
+                ? "Hay vencidas de RIDS y de ECONNET: elige una empresa en el filtro (el envío es por empresa)."
+                : null;
 
     const abrirAccion = (tipo: TipoAccionCxc, doc: DocFicha) => {
         setMenuAbierto(null);
@@ -392,10 +421,19 @@ const ClienteFichaModal: React.FC<Props> = ({ rut, onClose, onCambio, tabInicial
                                     </select>
                                 </div>
 
+                                <BarraEnvioMasivo
+                                    seleccion={docsSeleccionados}
+                                    motivoSinVencidas={motivoSinVencidas}
+                                    onSeleccionarVencidas={() => setSeleccionados(new Set(vencidasVisibles.map(claveDocFicha)))}
+                                    onLimpiar={() => setSeleccionados(new Set())}
+                                    onEnviar={setEnvioMasivo}
+                                />
+
                                 <div className="overflow-x-auto">
                                     <table className="w-full min-w-[760px] text-xs">
                                         <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
                                             <tr>
+                                                <th className="w-8 px-3 py-2" />
                                                 <th className="w-8 px-3 py-2" />
                                                 <th className="px-3 py-2 text-left">Empresa</th>
                                                 <th className="px-3 py-2 text-left">Documento</th>
@@ -411,7 +449,22 @@ const ClienteFichaModal: React.FC<Props> = ({ rut, onClose, onCambio, tabInicial
                                                 const abierto = doc.estado === "VENCIDO" || doc.estado === "PENDIENTE";
                                                 const clave = `${doc.empresaKey}-${doc.key}`;
                                                 return (
-                                                    <tr key={clave} className="hover:bg-slate-50">
+                                                    <tr key={clave} className={seleccionados.has(clave) ? "bg-cyan-50/60" : "hover:bg-slate-50"}>
+                                                        <td className="px-3 py-2">
+                                                            {seleccionableEnvioMasivo(doc) && (
+                                                                <Tooltip title={empresaSeleccion && doc.empresaKey !== empresaSeleccion ? "Solo facturas de la misma empresa" : undefined}>
+                                                                    <span className="inline-flex">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={seleccionados.has(clave)}
+                                                                            disabled={Boolean(empresaSeleccion) && doc.empresaKey !== empresaSeleccion}
+                                                                            onChange={() => toggleSeleccion(doc)}
+                                                                            aria-label={`Seleccionar ${doc.tipoDoc}-${doc.folio}`}
+                                                                        />
+                                                                    </span>
+                                                                </Tooltip>
+                                                            )}
+                                                        </td>
                                                         <td className={`px-3 py-2 ${info.clase}`}>
                                                             <Tooltip title={info.label}>
                                                                 <span className="inline-flex cursor-help">{info.icon}</span>
@@ -731,6 +784,31 @@ const ClienteFichaModal: React.FC<Props> = ({ rut, onClose, onCambio, tabInicial
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Envío masivo (varias facturas del cliente) */}
+            {envioMasivo && empresaSeleccion && docsSeleccionados.length > 0 && (
+                <EnviarDocumentosMasivoModal
+                    tipo={envioMasivo}
+                    empresa={empresaSeleccion}
+                    documentos={docsSeleccionados}
+                    onClose={() => {
+                        setEnvioMasivo(null);
+                        if (masivoEnviado) {
+                            setSeleccionados(new Set());
+                            setMasivoEnviado(false);
+                            void cargar();
+                        }
+                    }}
+                    onEnviado={(r) => {
+                        setMasivoEnviado(true);
+                        setAviso({
+                            tipo: r.errores === 0 && r.omitidos.length === 0 ? "ok" : "error",
+                            texto: resumenEnvioMasivo(envioMasivo, docsSeleccionados.length, r),
+                        });
+                        onCambio();
+                    }}
+                />
             )}
 
             {/* Acciones sobre facturas */}

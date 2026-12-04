@@ -187,16 +187,64 @@ type RespuestaCampana = RecordatoriosResponse & {
         cotizaciones: CotizacionBorradorCampana[];
         total: number;
     };
+    /** Solo roles internos; null para el resto. */
+    equiposSinAgente?: EquiposSinAgenteCampana | null;
 };
 
+/** Equipos con el agente sin reportar, agrupados por empresa (calculado en vivo por /recordatorios/mios). */
+interface EquiposSinAgenteCampana {
+    diasUmbral: number;
+    total: number;
+    empresas: {
+        empresaId: number;
+        empresaNombre: string;
+        total: number;
+        maxDias: number;
+        equipos: {
+            id: number;
+            hostname: string | null;
+            serial: string | null;
+            marca: string | null;
+            modelo: string | null;
+            usuarioActual: string | null;
+            lastSeenAt: string;
+            dias: number;
+        }[];
+    }[];
+}
+
+/** Ruta del dashboard de agentes. */
+const RUTA_DASHBOARD_AGENTES = "/dashboard-agentes";
+
+/** Desde estos días sin reportar, la tarjeta de la empresa se marca en rojo. */
+const DIAS_EQUIPO_SIN_AGENTE_CRITICO = 90;
+
+/** «Lenovo ThinkPad E14» sin repetir la marca; sin modelo, solo la marca. */
+function marcaModeloEquipo(
+    marca: string | null,
+    modelo: string | null
+): string {
+    const m = (marca ?? "").trim();
+    const mod = (modelo ?? "").trim();
+
+    if (!mod || /^sin modelo$/i.test(mod)) {
+        return m;
+    }
+
+    if (!m || mod.toLowerCase().startsWith(m.toLowerCase())) {
+        return mod;
+    }
+
+    return `${m} ${mod}`;
+}
 type SeccionCampana =
     | "todos"
     | "tickets"
+    | "equipos"
     | "taller"
     | "visitas"
     | "cotizaciones"
-    | "suscripciones"
-    | "otros";
+    | "suscripciones";
 
 const SECCIONES_CAMPANA: {
     key: SeccionCampana;
@@ -204,11 +252,11 @@ const SECCIONES_CAMPANA: {
 }[] = [
         { key: "todos", label: "Todos" },
         { key: "tickets", label: "Tickets" },
+        { key: "equipos", label: "Equipos" },
         { key: "taller", label: "Taller" },
         { key: "visitas", label: "Visitas" },
         { key: "cotizaciones", label: "Cotizaciones" },
         { key: "suscripciones", label: "Suscripciones" },
-        { key: "otros", label: "Otros" },
     ];
 
 /** Suscripción vencida o por vencer (calculada en vivo por /recordatorios/mios). */
@@ -341,9 +389,10 @@ const DIAS_COTIZACION_ANTIGUA = 20;
 /** Días que una orden lleva en el taller a partir de la cual se marca en rojo. */
 const DIAS_ORDEN_TALLER_ATRASADA = 7;
 
+/** Pestaña de un recordatorio; null = sin pestaña propia (solo sale en «Todos»). */
 function seccionRecordatorio(
     recordatorio: Recordatorio
-): Exclude<SeccionCampana, "todos" | "taller"> {
+): Exclude<SeccionCampana, "todos" | "taller" | "equipos"> | null {
     if (recordatorio.origen === "TICKET") {
         return "tickets";
     }
@@ -360,7 +409,7 @@ function seccionRecordatorio(
         return "cotizaciones";
     }
 
-    return "otros";
+    return null;
 }
 
 function diasEnTaller(
@@ -645,6 +694,9 @@ export default function RecordatoriosBell() {
     const [cotizacionesTotal, setCotizacionesTotal] =
         useState(0);
 
+    const [equiposSinAgente, setEquiposSinAgente] =
+        useState<EquiposSinAgenteCampana | null>(null);
+
     const [tabActiva, setTabActiva] =
         useState<SeccionCampana>("todos");
 
@@ -748,6 +800,10 @@ export default function RecordatoriosBell() {
                     )
                         ? response.data.suscripciones
                         : []
+                );
+
+                setEquiposSinAgente(
+                    response.data?.equiposSinAgente ?? null
                 );
 
                 let hayNuevos =
@@ -1154,6 +1210,9 @@ export default function RecordatoriosBell() {
                     ticketsActivosTotal,
                 tickets:
                     ticketsActivosTotal,
+                /* Solo en su pestaña: no suma en «Todos» */
+                equipos:
+                    equiposSinAgente?.total ?? 0,
                 cotizaciones:
                     cotizacionesTotal,
                 taller:
@@ -1162,21 +1221,23 @@ export default function RecordatoriosBell() {
                     suscripcionesVenc.length,
                 visitas:
                     visitasVencidas.length,
-                otros: 0,
             };
 
             recordatoriosLista.forEach(
                 (recordatorio) => {
-                    conteos[
+                    const seccion =
                         seccionRecordatorio(
                             recordatorio
-                        )
-                    ] += 1;
+                        );
+
+                    if (seccion) {
+                        conteos[seccion] += 1;
+                    }
                 }
             );
 
             return conteos;
-        }, [recordatoriosLista, suscripcionesVenc, taller, visitasVencidas, ticketsActivosTotal, cotizacionesTotal]);
+        }, [recordatoriosLista, suscripcionesVenc, taller, visitasVencidas, ticketsActivosTotal, cotizacionesTotal, equiposSinAgente]);
 
     const recordatoriosVisibles =
         useMemo(() => {
@@ -1226,8 +1287,14 @@ export default function RecordatoriosBell() {
             ? cotizacionesBorrador
             : [];
 
+    const equiposEmpresasVisibles =
+        tabActiva === "equipos"
+            ? equiposSinAgente?.empresas ?? []
+            : [];
+
     const totalVisible =
         recordatoriosVisibles.length +
+        equiposEmpresasVisibles.length +
         suscripcionesVisibles.length +
         tallerVisible.length +
         visitasVisibles.length +
@@ -1598,7 +1665,12 @@ export default function RecordatoriosBell() {
                         key as SeccionCampana
                     )
                 }
-                items={SECCIONES_CAMPANA.map(
+                items={SECCIONES_CAMPANA.filter(
+                    (seccion) =>
+                        seccion.key !== "equipos" ||
+                        conteosSeccion.equipos > 0 ||
+                        tabActiva === "equipos"
+                ).map(
                     (seccion) => ({
                         key: seccion.key,
                         label: (
@@ -2133,6 +2205,115 @@ export default function RecordatoriosBell() {
                                                 onClick={() => {
                                                     setOpen(false);
                                                     navigate(RUTA_VISITAS);
+                                                }}
+                                            />
+                                        </Tooltip>
+                                    </div>
+                                </article>
+                            );
+                        }
+                    )}
+
+                    {equiposEmpresasVisibles.map(
+                        (grupo) => {
+                            const critico =
+                                grupo.maxDias >=
+                                DIAS_EQUIPO_SIN_AGENTE_CRITICO;
+
+                            return (
+                                <article
+                                    key={`equipos-${grupo.empresaId}`}
+                                    className={[
+                                        "rounded-xl border p-3 shadow-sm",
+                                        critico
+                                            ? "border-red-200 bg-red-50"
+                                            : "border-amber-200 bg-amber-50",
+                                    ].join(" ")}
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold text-slate-900">
+                                                {grupo.empresaNombre}
+                                            </p>
+
+                                            <p className="mt-1 text-xs font-medium text-slate-600">
+                                                {grupo.total === 1
+                                                    ? "1 equipo"
+                                                    : `${grupo.total} equipos`}{" "}
+                                                sin reportar hace más de{" "}
+                                                {equiposSinAgente?.diasUmbral ?? 30} días
+                                            </p>
+                                        </div>
+
+                                        <span
+                                            className={[
+                                                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                                                critico
+                                                    ? "bg-red-100 text-red-700"
+                                                    : "bg-amber-100 text-amber-700",
+                                            ].join(" ")}
+                                        >
+                                            Hasta {grupo.maxDias} días
+                                        </span>
+                                    </div>
+
+                                    <details className="mt-2 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600">
+                                        <summary className="cursor-pointer select-none px-2 py-1 font-semibold">
+                                            Ver equipos
+                                        </summary>
+
+                                        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+                                            {grupo.equipos.map(
+                                                (equipo) => (
+                                                    <li key={equipo.id}>
+                                                        <button
+                                                            type="button"
+                                                            className="flex w-full items-center justify-between gap-2 px-2 py-1 text-left hover:bg-slate-50"
+                                                            title={`Último reporte: ${dayjs(equipo.lastSeenAt).format("DD-MM-YYYY HH:mm")}`}
+                                                            onClick={() => {
+                                                                setOpen(false);
+                                                                navigate(
+                                                                    `/equipos?equipoId=${equipo.id}`
+                                                                );
+                                                            }}
+                                                        >
+                                                            <span className="min-w-0 truncate">
+                                                                <span className="font-semibold text-slate-800">
+                                                                    {equipo.hostname ||
+                                                                        equipo.serial ||
+                                                                        `Equipo ${equipo.id}`}
+                                                                </span>
+                                                                {marcaModeloEquipo(
+                                                                    equipo.marca,
+                                                                    equipo.modelo
+                                                                ) && (
+                                                                        <> · {marcaModeloEquipo(equipo.marca, equipo.modelo)}</>
+                                                                    )}
+                                                                {equipo.usuarioActual && (
+                                                                    <> · {equipo.usuarioActual}</>
+                                                                )}
+                                                            </span>
+
+                                                            <span className="shrink-0 font-semibold">
+                                                                {equipo.dias} d
+                                                            </span>
+                                                        </button>
+                                                    </li>
+                                                )
+                                            )}
+                                        </ul>
+                                    </details>
+
+                                    <div className="mt-3 flex justify-end gap-1">
+                                        <Tooltip title="Ir al dashboard de agentes">
+                                            <Button
+                                                size="small"
+                                                icon={
+                                                    <EyeOutlined />
+                                                }
+                                                onClick={() => {
+                                                    setOpen(false);
+                                                    navigate(RUTA_DASHBOARD_AGENTES);
                                                 }}
                                             />
                                         </Tooltip>

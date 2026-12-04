@@ -124,6 +124,21 @@ export type ResultadoEnvioCxc = {
     resultados: Array<{ email: string; ok: boolean; registrado: boolean; error: string | null }>;
 };
 
+/* ---------- Envío masivo (varias facturas de un cliente) ---------- */
+
+export type ContactosEnvioCxc = Omit<OpcionesEnvioCxc, "historial">;
+
+export type ResultadoEnvioMasivoCxc = {
+    tipo: TipoEnvioCxc;
+    modo: "PRUEBA" | "REAL" | "BLOQUEADO";
+    documentos: number;
+    enviados: number;
+    errores: number;
+    resultados: Array<{ documento: string | null; email: string; ok: boolean; registrado: boolean; error: string | null }>;
+    omitidos: Array<{ documento: string; motivo: string }>;
+    sinAdjunto: string[];
+};
+
 /* ---------- Fase 3a: Clientes unificado (GET /baseapi/finanzas/cxc/clientes...) ---------- */
 
 export type EmpresaCxc = "rids" | "econnet";

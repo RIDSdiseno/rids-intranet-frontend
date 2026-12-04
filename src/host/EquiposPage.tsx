@@ -30,7 +30,9 @@ import {
   InformationCircleIcon,
 } from "@heroicons/react/24/outline";
 
-import { DatePicker, Tooltip } from "antd";
+import { DatePicker, Tooltip, message } from "antd";
+import { useSearchParams } from "react-router-dom";
+
 import dayjs from "dayjs";
 import "dayjs/locale/es";
 
@@ -462,6 +464,91 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
     setHistorial([]);
     setHistError(null);
   };
+
+  /* Tras confirmar el solicitante: recarga la fila abierta y el listado */
+  async function refrescarEquipoAbierto(idEquipo: number) {
+    try {
+      const res = await api.get<{ items?: EquipoRow[] }>("/equipos", {
+        params: {
+          page: 1,
+          pageSize: 1,
+          search: String(idEquipo),
+          searchField: "ID",
+          _ts: Date.now(),
+        },
+      });
+
+      const fila = res.data?.items?.[0];
+
+      if (fila) {
+        setViewRow(fila);
+      }
+    } catch (err) {
+      console.error("Error refrescando el equipo:", err);
+    }
+
+    await reload();
+  }
+
+  /*
+   * Abre la ficha del equipo indicado en la URL (?equipoId=123),
+   * por ejemplo desde la campana. Usa el mismo listado (búsqueda por ID)
+   * para que la fila tenga la misma forma que las de la tabla.
+   * Al terminar se quita el parámetro para que no se vuelva a abrir.
+   */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const equipoIdUrl = Number(searchParams.get("equipoId"));
+
+  useEffect(() => {
+    if (!Number.isInteger(equipoIdUrl) || equipoIdUrl <= 0) {
+      return;
+    }
+
+    const c = new AbortController();
+
+    void (async () => {
+      try {
+        const res = await api.get<{ items?: EquipoRow[] }>("/equipos", {
+          signal: c.signal,
+          params: {
+            page: 1,
+            pageSize: 1,
+            search: String(equipoIdUrl),
+            searchField: "ID",
+            _ts: Date.now(),
+          },
+        });
+
+        const row = res.data?.items?.[0];
+
+        if (row) {
+          startView(row);
+        } else {
+          message.warning(`No se encontró el equipo #${equipoIdUrl}.`);
+        }
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+
+        if (code === "ERR_CANCELED" || (err as Error).name === "AbortError") {
+          return;
+        }
+
+        message.error("No fue posible abrir el equipo.");
+      }
+
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.delete("equipoId");
+          return params;
+        },
+        { replace: true }
+      );
+    })();
+
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [equipoIdUrl]);
 
   /* =================== Fetch lista =================== */
 
@@ -3235,6 +3322,9 @@ const EquiposPage: React.FC<EquiposPageProps> = ({
             : "principal"
         }
         onClose={closeView}
+        {...(!isCliente && {
+          onSolicitanteConfirmado: refrescarEquipoAbierto,
+        })}
       />
     </div>
   );

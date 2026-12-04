@@ -221,3 +221,68 @@ export type FirmaRemitenteMailer = {
     html:
     string;
 };
+
+// =====================================================
+// ENVÍOS PROGRAMADOS
+// =====================================================
+
+export type EstadoCorreoProgramado =
+    | "PROGRAMADO"
+    | "ENVIANDO"
+    | "ENVIADO"
+    | "CANCELADO"
+    | "ERROR";
+
+/** Estado del editor guardado para poder editar un envío programado. */
+export type EditorCorreoProgramado = {
+    contentMode: MailerContentMode;
+    content?: string;
+    sendMode?: SendMode;
+};
+
+export type CorreoProgramadoPayload = {
+    asunto: string;
+    bodyHtml?: string;
+    plantillaId?: number;
+    adjuntos: MailerAttachment[];
+    editor: EditorCorreoProgramado;
+    empresaIds: number[];
+    excluidosIds: number[];
+    solicitanteIds: number[];
+    tecnicoIds: number[];
+    /** ISO 8601 (instante exacto) */
+    programadoPara: string;
+};
+
+export type CorreoProgramado = {
+    id: number;
+    asunto: string;
+    plantillaId: number | null;
+    empresaIds: number[];
+    excluidosIds: number[];
+    solicitanteIds: number[];
+    tecnicoIds: number[];
+    programadoPara: string;
+    estado: EstadoCorreoProgramado;
+    creadoPorId: number | null;
+    creadoPorNombre: string | null;
+    actualizadoPorNombre: string | null;
+    jobId: string | null;
+    destinatariosTotal: number | null;
+    enviados: number | null;
+    fallidos: number | null;
+    error: string | null;
+    iniciadoAt: string | null;
+    finalizadoAt: string | null;
+    canceladoAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+    adjuntos: Array<{ name: string; size: number | null }>;
+};
+
+export type CorreoProgramadoDetalle =
+    Omit<CorreoProgramado, "adjuntos"> & {
+        bodyHtml: string | null;
+        adjuntos: MailerAttachment[] | null;
+        editor: EditorCorreoProgramado | null;
+    };

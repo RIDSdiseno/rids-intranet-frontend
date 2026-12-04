@@ -25,12 +25,15 @@ import {
     Wallet,
     Landmark,
     X,
+    FileSpreadsheet,
 } from "lucide-react";
 
 import { api } from "../../../api/api";
 
 import DetalleBaseApiModal from "../DetalleBaseApiModal";
 import EnviarDocumentoCxcModal from "./EnviarDocumentoCxcModal";
+import { exportarFacturasCxcExcel } from "./exportarFacturasCxcExcel";
+import EnviarDocumentosMasivoModal, { BarraEnvioMasivo, resumenEnvioMasivo, seleccionableEnvioMasivo } from "./EnviarDocumentosMasivoModal";
 import PagosDocumentoCxcModal from "./PagosDocumentoCxcModal";
 import ConciliarFacturaModal from "./banco/ConciliarFacturaModal";
 import { generarPdfDocumentoSeleccionado } from "../pdfDocumento";
@@ -196,6 +199,12 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
     const [guardando, setGuardando] = useState(false);
 
     const [envio, setEnvio] = useState<{ tipo: TipoEnvioCxc; doc: DocumentoCxc } | null>(null);
+    const [exportando, setExportando] = useState(false);
+
+    // Envío masivo (varias facturas de un mismo cliente)
+    const [seleccionados, setSeleccionados] = useState<Set<string>>(() => new Set());
+    const [envioMasivo, setEnvioMasivo] = useState<TipoEnvioCxc | null>(null);
+    const [masivoEnviado, setMasivoEnviado] = useState(false);
 
     /* ---------- Carga ---------- */
 
@@ -220,6 +229,7 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
     useEffect(() => {
         setData(null);
         setCliente("");
+        setSeleccionados(new Set());
         setPagina(1);
         void cargar(false);
     }, [cargar]);
@@ -295,6 +305,57 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
     }, [notasBase]);
 
     const totalSaldo = facturas.reduce((s, d) => s + (d.estado === "VENCIDO" || d.estado === "PENDIENTE" ? d.saldo : 0), 0);
+
+    /* ---------- Exportar a Excel (lo que se ve, con los filtros aplicados) ---------- */
+
+    const filasExportar = vista === "facturas" ? facturas.length : notas.length;
+
+    const exportarExcel = async () => {
+        setExportando(true);
+        try {
+            const nombreCliente = clientes.find(([rut]) => rut === cliente)?.[1] ?? formatRut(cliente);
+
+            await exportarFacturasCxcExcel({
+                filtros: {
+                    empresa,
+                    vista,
+                    cliente: cliente ? { rut: cliente, nombre: nombreCliente } : null,
+                    estados,
+                    metodoNota,
+                    desde,
+                    hasta,
+                    busqueda,
+                    hoy: hoyChile(),
+                },
+                facturas,
+                notas,
+            });
+        } catch (err: any) {
+            setAviso({ tipo: "error", texto: mensajeError(err, "No se pudo exportar el Excel.") });
+        } finally {
+            setExportando(false);
+        }
+    };
+
+    /* ---------- Selección para envío masivo (un cliente a la vez) ---------- */
+
+    const docsSeleccionados = useMemo(() => (data?.documentos ?? []).filter((d) => seleccionados.has(d.key)), [data, seleccionados]);
+    const rutSeleccion = docsSeleccionados[0]?.rutContraparte ?? null;
+
+    const toggleSeleccion = (doc: DocumentoCxc) =>
+        setSeleccionados((actual) => {
+            const nuevo = new Set(actual);
+            if (nuevo.has(doc.key)) nuevo.delete(doc.key);
+            else nuevo.add(doc.key);
+            return nuevo;
+        });
+
+    const vencidasCliente = facturas.filter((d) => d.estado === "VENCIDO" && seleccionableEnvioMasivo(d));
+    const motivoSinVencidas = !cliente
+        ? "Filtra por un cliente para seleccionar sus vencidas."
+        : vencidasCliente.length === 0
+            ? "El cliente no tiene facturas vencidas con estos filtros."
+            : null;
 
     /* ---------- Detalle y PDF ---------- */
 
@@ -453,6 +514,17 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
                                 <strong className="text-slate-900">{formatCLP(totalSaldo)}</strong>
                             </span>
                         )}
+                        <Tooltip title={`Descarga en Excel las ${filasExportar} ${vista === "facturas" ? "facturas" : "notas"} que pasan los filtros actuales, con una hoja de filtros y totales.`}>
+                            <button
+                                type="button"
+                                onClick={() => void exportarExcel()}
+                                disabled={!data || exportando || filasExportar === 0}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                            >
+                                <FileSpreadsheet size={14} />
+                                {exportando ? "Exportando..." : "Exportar Excel"}
+                            </button>
+                        </Tooltip>
                         <Tooltip title="Vuelve a calcular desde el RCV y las conciliaciones, sin esperar los 5 minutos de caché.">
                             <button
                                 type="button"
@@ -587,6 +659,15 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
 
                     {/* TABLA */}
                     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                        {data && vista === "facturas" && (
+                            <BarraEnvioMasivo
+                                seleccion={docsSeleccionados}
+                                motivoSinVencidas={motivoSinVencidas}
+                                onSeleccionarVencidas={() => setSeleccionados(new Set(vencidasCliente.map((d) => d.key)))}
+                                onLimpiar={() => setSeleccionados(new Set())}
+                                onEnviar={setEnvioMasivo}
+                            />
+                        )}
                         {!data && loading && <div className="flex h-60 items-center justify-center text-sm text-slate-400">Cargando facturas...</div>}
 
                         {data && (
@@ -595,6 +676,7 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
                                     <table className="w-full min-w-[900px] text-xs">
                                         <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
                                             <tr>
+                                                <th className="w-8 px-3 py-2" />
                                                 <th className="w-8 px-3 py-2" />
                                                 <th className="px-3 py-2 text-left">Documento</th>
                                                 <th className="px-3 py-2 text-left">Cliente</th>
@@ -617,7 +699,22 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
                                                 const info = ESTADO_INFO[doc.estado];
                                                 const abierto = doc.estado === "VENCIDO" || doc.estado === "PENDIENTE";
                                                 return (
-                                                    <tr key={doc.key} className="hover:bg-slate-50">
+                                                    <tr key={doc.key} className={seleccionados.has(doc.key) ? "bg-cyan-50/60" : "hover:bg-slate-50"}>
+                                                        <td className="px-3 py-2">
+                                                            {seleccionableEnvioMasivo(doc) && (
+                                                                <Tooltip title={rutSeleccion && doc.rutContraparte !== rutSeleccion ? "Solo facturas del mismo cliente" : undefined}>
+                                                                    <span className="inline-flex">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={seleccionados.has(doc.key)}
+                                                                            disabled={Boolean(rutSeleccion) && doc.rutContraparte !== rutSeleccion}
+                                                                            onChange={() => toggleSeleccion(doc)}
+                                                                            aria-label={`Seleccionar ${doc.tipoDoc}-${doc.folio}`}
+                                                                        />
+                                                                    </span>
+                                                                </Tooltip>
+                                                            )}
+                                                        </td>
                                                         <td className={`px-3 py-2 ${info.clase}`}>
                                                             <Tooltip title={info.label}>
                                                                 <span className="inline-flex cursor-help">{info.icon}</span>
@@ -864,6 +961,29 @@ const FacturasCxcTab: React.FC<Props> = ({ empresa, onEmpresaChange }) => {
                 {/* PAGOS Y ABONOS (Fase 4a) */}
                 {docPagos && (
                     <PagosDocumentoCxcModal empresa={empresa} documento={docPagos} onCambio={setCambioPagos} onClose={cerrarPagos} />
+                )}
+
+                {/* ENVÍO MASIVO (varias facturas de un cliente) */}
+                {envioMasivo && docsSeleccionados.length > 0 && (
+                    <EnviarDocumentosMasivoModal
+                        tipo={envioMasivo}
+                        empresa={empresa}
+                        documentos={docsSeleccionados}
+                        onClose={() => {
+                            setEnvioMasivo(null);
+                            if (masivoEnviado) {
+                                setSeleccionados(new Set());
+                                setMasivoEnviado(false);
+                            }
+                        }}
+                        onEnviado={(r) => {
+                            setMasivoEnviado(true);
+                            setAviso({
+                                tipo: r.errores === 0 && r.omitidos.length === 0 ? "ok" : "error",
+                                texto: resumenEnvioMasivo(envioMasivo, docsSeleccionados.length, r),
+                            });
+                        }}
+                    />
                 )}
 
                 {/* REENVIAR FACTURA / RECORDATORIO (Fase 2b) */}

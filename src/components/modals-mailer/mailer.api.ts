@@ -16,7 +16,11 @@ import type {
     SolicitanteMailer,
     TecnicoMailer,
     UsoPlantillaCorreo,
-    FirmaRemitenteMailer
+    FirmaRemitenteMailer,
+    CorreoProgramado,
+    CorreoProgramadoDetalle,
+    CorreoProgramadoPayload,
+    EstadoCorreoProgramado,
 } from "./mailer.types";
 
 
@@ -300,4 +304,102 @@ export async function getEstadoEnvioMasivo(
         );
 
     return data.job;
+}
+
+// =====================================================
+// ENVÍOS PROGRAMADOS
+// =====================================================
+
+export async function listarCorreosProgramados(
+    estado?: EstadoCorreoProgramado
+): Promise<CorreoProgramado[]> {
+
+    const {
+        data,
+    } =
+        await api.get(
+            "/correo/programados",
+            {
+                params:
+                    estado
+                        ? { estado }
+                        : {},
+            }
+        );
+
+    return data.data;
+}
+
+export async function obtenerCorreoProgramado(
+    id: number
+): Promise<CorreoProgramadoDetalle> {
+
+    const {
+        data,
+    } =
+        await api.get(
+            `/correo/programados/${id}`
+        );
+
+    return data.data;
+}
+
+export async function crearCorreoProgramado(
+    payload: CorreoProgramadoPayload
+): Promise<CorreoProgramado> {
+
+    const {
+        data,
+    } =
+        await api.post(
+            "/correo/programados",
+            payload
+        );
+
+    return data.data;
+}
+
+export async function actualizarCorreoProgramado(
+    id: number,
+    payload: CorreoProgramadoPayload
+): Promise<CorreoProgramadoDetalle> {
+
+    const {
+        data,
+    } =
+        await api.put(
+            `/correo/programados/${id}`,
+            payload
+        );
+
+    return data.data;
+}
+
+export async function cancelarCorreoProgramado(
+    id: number
+): Promise<CorreoProgramadoDetalle> {
+
+    const {
+        data,
+    } =
+        await api.post(
+            `/correo/programados/${id}/cancelar`
+        );
+
+    return data.data;
+}
+
+/** Devuelve la fila de la lista (ENVIANDO con jobId, o ERROR). */
+export async function enviarAhoraCorreoProgramado(
+    id: number
+): Promise<CorreoProgramado> {
+
+    const {
+        data,
+    } =
+        await api.post(
+            `/correo/programados/${id}/enviar-ahora`
+        );
+
+    return data.data;
 }

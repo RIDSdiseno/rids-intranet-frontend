@@ -36,6 +36,8 @@ import type {
 import { api } from "../../api/api";
 import MetricasMantencionPanel from "./MetricasMantencionPanel";
 
+import { Popconfirm, message } from "antd";
+
 import type { TipoEquipoValue } from "../modals-gestioo/types";
 import { TipoEquipoLabel } from "../modals-gestioo/types";
 
@@ -54,6 +56,7 @@ type Props = {
     histError: string | null;
     initialTab?: EquipoViewTab;
     onClose: () => void;
+    onSolicitanteConfirmado?: (idEquipo: number) => void | Promise<void>;
 };
 const EQUIPO_VIEW_TABS: Array<{
     key: EquipoViewTab;
@@ -647,7 +650,42 @@ export default function EquipoViewModal({
     histError,
     initialTab = "principal",
     onClose,
+    onSolicitanteConfirmado,
 }: Props) {
+    const [confirmandoSolicitante, setConfirmandoSolicitante] =
+        useState<"MANTENER" | "USAR_DETECTADO" | null>(null);
+
+    async function confirmarSolicitante(
+        accion: "MANTENER" | "USAR_DETECTADO"
+    ) {
+        if (!row || !onSolicitanteConfirmado) return;
+
+        setConfirmandoSolicitante(accion);
+
+        try {
+            await api.post(
+                `/equipos/${row.id_equipo}/confirmar-solicitante`,
+                { accion }
+            );
+
+            message.success(
+                accion === "MANTENER"
+                    ? "Revisión confirmada: se mantiene el solicitante actual."
+                    : "Solicitante detectado asignado."
+            );
+
+            await onSolicitanteConfirmado(row.id_equipo);
+        } catch (err) {
+            const error =
+                (err as { response?: { data?: { error?: string } } })
+                    .response?.data?.error;
+
+            message.error(error || "No fue posible confirmar la revisión.");
+        } finally {
+            setConfirmandoSolicitante(null);
+        }
+    }
+
     const [agentLoading, setAgentLoading] = useState(false);
     const [agentError, setAgentError] = useState<string | null>(null);
     const [viewAgent, setViewAgent] = useState<EquipoAgentFull | null>(null);
@@ -1112,6 +1150,62 @@ export default function EquipoViewModal({
                                                 <div className="mt-1 text-sm text-amber-950">
                                                     {motivoRevisionSolicitante}
                                                 </div>
+
+                                            </div>
+
+                                        ) : null}
+
+                                        {onSolicitanteConfirmado ? (
+
+                                            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+
+                                                {solicitanteDetectadoId ? (
+
+                                                    <Popconfirm
+                                                        title="Usar el solicitante detectado"
+                                                        description={`Se asignará el solicitante #${solicitanteDetectadoId} (${solicitanteDetectadoEmail ?? "sin correo"}) y su empresa.`}
+                                                        okText="Asignar"
+                                                        cancelText="Cancelar"
+                                                        onConfirm={() =>
+                                                            void confirmarSolicitante("USAR_DETECTADO")
+                                                        }
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            disabled={confirmandoSolicitante !== null}
+                                                            className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+                                                        >
+                                                            {confirmandoSolicitante === "USAR_DETECTADO"
+                                                                ? "Asignando…"
+                                                                : "Usar el detectado"}
+                                                        </button>
+                                                    </Popconfirm>
+
+                                                ) : null}
+
+                                                {row.idSolicitante ? (
+
+                                                    <Popconfirm
+                                                        title="Confirmar solicitante actual"
+                                                        description={`Se mantiene a ${row.solicitante || "el solicitante actual"} y se quita el aviso.`}
+                                                        okText="Confirmar"
+                                                        cancelText="Cancelar"
+                                                        onConfirm={() =>
+                                                            void confirmarSolicitante("MANTENER")
+                                                        }
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            disabled={confirmandoSolicitante !== null}
+                                                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                                        >
+                                                            {confirmandoSolicitante === "MANTENER"
+                                                                ? "Confirmando…"
+                                                                : "El actual es correcto"}
+                                                        </button>
+                                                    </Popconfirm>
+
+                                                ) : null}
 
                                             </div>
 
