@@ -535,7 +535,7 @@ const FinanzasDashboard:
                         </div>
                     )}
 
-                    {/* CUENTAS POR COBRAR (cartera actual, estilo Duemint) */}
+                    {/* CUENTAS POR COBRAR (cartera actual) */}
 
                     <FinanzasCxcPanel
                         empresa={

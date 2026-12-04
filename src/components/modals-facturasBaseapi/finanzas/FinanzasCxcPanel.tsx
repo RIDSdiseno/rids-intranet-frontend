@@ -1,5 +1,5 @@
 // src/components/modals-facturasBaseapi/finanzas/FinanzasCxcPanel.tsx
-// Cuentas por cobrar al estilo Duemint (Fase 1b). Fuente: GET /baseapi/finanzas/cxc/resumen
+// Cuentas por cobrar (Fase 1b). Fuente: GET /baseapi/finanzas/cxc/resumen
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 

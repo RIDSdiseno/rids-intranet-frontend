@@ -30,7 +30,6 @@ const FunnelPage = lazy(() => import("./host/Funnel"));
 const CotizacionesEnviadasPage = lazy(() => import("./components/modals-cotizaciones/coizaciones-enviadas/CotizacionesEnviadas"));
 const MailerPage = lazy(() => import("./host/Mailer"));
 const ProteccionDatosPage = lazy(() => import("./host/ProteccionDatos"),);
-const CobranzaPage = lazy(() => import("./host/Cobranza"));
 const ClientesPage = lazy(() => import("./host/ClientesGestiooPage"));
 const ProductosPage = lazy(() => import("./host/ProductosCotiPage"));
 
@@ -54,11 +53,9 @@ const FichaLeypdPublicaPage = lazy(() => import("./host/FichaLeypdPublicaPage"))
 const ClientesExtPage = lazy(() => import("./host/ClientesExt"));
 
 const FinanzasDashboardsPage = lazy(() => import("./host/FinanzasDashboard"));
-const FinanzasClientesPage = lazy(() => import("./components/modals-facturasBaseapi/finanzas/FinanzasClientes"));
 const FacturasBaseapiPage = lazy(() => import("./host/facturasBaseapi"));
 const EstadoCuentaClientePage = lazy(() => import("./components/modals-facturasBaseapi/portal-cliente/EstadoCuentaClientePage"));
-const ConciliacionRcvPage = lazy(() => import("./host/ConciliacionRcv"));
-const ReceptoresCobranzaPage = lazy(() => import("./components/modals-facturasBaseapi/receptores-cobranza/ReceptoresCobranzaPage"));
+const ConsentimientosClientePage = lazy(() => import("./components/portal-cliente/consentimientos/ConsentimientosClientePage"));
 const ClientesCxcPage = lazy(() => import("./components/modals-facturasBaseapi/finanzas/clientes/ClientesCxcPage"));
 const ConciliacionBancariaPage = lazy(() => import("./components/modals-facturasBaseapi/finanzas/banco/ConciliacionBancariaPage"));
 const BitacoraTecnicoPage = lazy(() => import("./host/BitacoraTecnico"));
@@ -291,6 +288,11 @@ export default function App() {
               </Route>
             </Route>
 
+            {/* ── Portal cliente: consentimientos de su empresa ────────── */}
+            <Route element={<RoleRoute allowedRoles={["CLIENTE"]} />}>
+              <Route path="/mi-empresa/consentimientos" element={<ConsentimientosClientePage />} />
+            </Route>
+
             {/* ── Facturas ─────────────────────────────────────────────── */}
             <Route element={<RoleRoute allowedRoles={["ADMINISTRACION", "VENTAS", "CLIENTE"]} />}>
               <Route path="/finanzas" element={<FinanzasDashboardsPage />} />
@@ -337,9 +339,9 @@ export default function App() {
               <Route path="/facturas/receptores-cobranza" element={<Navigate to="/finanzas/clientes-cxc" replace />} />
             </Route>
 
-            {/* ── Conciliación RCV (solo Administración) ──────────────────── */}
+            {/* ── Conciliación RCV antigua: redirige a Conciliación bancaria ── */}
             <Route element={<RoleRoute allowedRoles={["ADMINISTRACION", "VENTAS"]} />}>
-              <Route path="/conciliacion-rcv" element={<ConciliacionRcvPage />} />
+              <Route path="/conciliacion-rcv" element={<Navigate to="/finanzas/conciliacion-bancaria" replace />} />
             </Route>
 
             {/* ── Funnel comercial (mismos roles que el backend /api/oportunidades) ── */}

@@ -50,7 +50,7 @@ function mensajeError(err: any, porDefecto: string) {
 const PROPUESTA: Record<TipoPropuesta, { label: string; clase: string; ayuda: string }> = {
     PERFECTO: { label: "Match perfecto", clase: "bg-emerald-50 text-emerald-700 ring-emerald-200", ayuda: "Folio en la referencia y monto exacto, o RUT y monto exacto con una sola factura posible." },
     COMBINADO: { label: "Combinado", clase: "bg-cyan-50 text-cyan-700 ring-cyan-200", ayuda: "Varias facturas del mismo cliente suman exacto el monto." },
-    YA_PAGADA: { label: "Ya pagada", clase: "bg-violet-50 text-violet-700 ring-violet-200", ayuda: "La factura ya figura pagada en el CRM (Duemint o a mano): solo se vincula, no se crea otro pago." },
+    YA_PAGADA: { label: "Ya pagada", clase: "bg-violet-50 text-violet-700 ring-violet-200", ayuda: "La factura ya figura pagada en el CRM: solo se vincula, no se crea otro pago." },
     SUGERIDO: { label: "Sugerido", clase: "bg-amber-50 text-amber-700 ring-amber-200", ayuda: "No calza exacto: abono parcial o reparto entre las facturas más antiguas del cliente. Revísalo." },
     SIN_MATCH: { label: "Sin match", clase: "bg-slate-100 text-slate-500 ring-slate-200", ayuda: "No hay facturas que calcen. Asígnalo a mano o descártalo." },
 };

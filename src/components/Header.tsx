@@ -71,6 +71,7 @@ const FINANZAS_DASHBOARD_PATH = "/finanzas";
 const FINANZAS_CLIENTES_PATH = "/finanzas/clientes";
 const COBRANZA_PATH = "/facturas/cobranza";
 const FACTURAS_BASEAPI_PATH = "/facturas";
+const CONSENTIMIENTOS_CLIENTE_PATH = "/mi-empresa/consentimientos";
 const CONCILIACION_PATH = "/conciliacion-rcv";
 const RECEPTORES_FACTURACION_PATH = "/facturas/receptores";
 const RECEPTORES_COBRANZA_PATH = "/facturas/receptores-cobranza";
@@ -1120,6 +1121,7 @@ const Header = () => {
           MANTENCIONES_REMOTAS_PATH,
           REPORTES_PATH,
           FACTURAS_BASEAPI_PATH,
+          CONSENTIMIENTOS_CLIENTE_PATH,
         ],
         items: [
           { label: "Mi Empresa", to: EMPRESAS_PATH, icon: <Building2 size={20} /> },
@@ -1132,6 +1134,7 @@ const Header = () => {
           { label: "Cotizaciones", to: COTIZACIONES, icon: <ReceiptText size={20} /> },
           { label: "Informes Mensuales", to: REPORTES_PATH, icon: <BarChart3 size={20} /> },
           { label: "Facturas", to: FACTURAS_BASEAPI_PATH, icon: <FileText size={20} /> },
+          { label: "Consentimientos", to: CONSENTIMIENTOS_CLIENTE_PATH, icon: <ShieldCheck size={20} /> },
         ],
       },
     ];

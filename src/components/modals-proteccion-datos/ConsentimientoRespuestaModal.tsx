@@ -56,6 +56,13 @@ type Props = {
 
     onClose:
     () => void;
+
+    /** Portal cliente: carga el historial desde /proteccion-datos/cliente. Por defecto, la ruta interna. */
+    obtenerHistorial?:
+    (
+        campaniaId: number,
+        consentimientoId: number,
+    ) => Promise<HistorialConsentimientoResponse>;
 };
 
 function renderValorRespuesta(
@@ -130,6 +137,7 @@ export default function ConsentimientoRespuestaModal({
     destinatario,
     configuracion,
     onClose,
+    obtenerHistorial = listarEventosConsentimiento,
 }: Props) {
 
     const [
@@ -183,7 +191,7 @@ export default function ConsentimientoRespuestaModal({
                     );
 
                     const response =
-                        await listarEventosConsentimiento(
+                        await obtenerHistorial(
                             campaniaId!,
                             destinatario!.id,
                         );
@@ -230,6 +238,7 @@ export default function ConsentimientoRespuestaModal({
             open,
             campaniaId,
             destinatario,
+            obtenerHistorial,
         ],
     );
 
@@ -543,7 +552,15 @@ export default function ConsentimientoRespuestaModal({
                                                                     }
                                                                 </div>
 
-                                                                 {(evento.tipo ===
+                                                                {(evento.ip || evento.userAgent) && (
+                                                                    <div className="mt-1 break-all text-xs text-slate-400">
+                                                                        {evento.ip ? `IP ${evento.ip}` : ""}
+                                                                        {evento.ip && evento.userAgent ? " · " : ""}
+                                                                        {evento.userAgent ?? ""}
+                                                                    </div>
+                                                                )}
+
+                                                                {(evento.tipo ===
                                                                     "COMPROBANTE_ENVIADO" ||
                                                                     evento.detalle
                                                                         ?.comprobante ===

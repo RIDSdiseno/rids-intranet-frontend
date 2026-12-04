@@ -71,7 +71,7 @@ const FILTROS: Array<{ id: Filtro; label: string; ayuda: string }> = [
     {
         id: "SIN_MARCAR",
         label: "Sin marcar",
-        ayuda: "Tienen contactos, pero ninguno marcado para Facturas ni Cobranza (por ejemplo, los importados de Duemint). No reciben correos automáticos.",
+        ayuda: "Tienen contactos, pero ninguno marcado para Facturas ni Cobranza. No reciben correos automáticos.",
     },
     { id: "SIN_AUTOMATICOS", label: "Sin envíos automáticos", ayuda: "Con saldo, pero sin recordatorios automáticos de cobranza." },
 ];

@@ -85,7 +85,7 @@ function documentoRcv(doc: DocumentoCxc, empresa: EmpresaKey) {
 const ESTADOS: Array<{ id: EstadoCxc; label: string; ayuda: string; icon: React.ReactNode; clase: string }> = [
     { id: "VENCIDO", label: "Vencido", ayuda: "Con saldo y la fecha de vencimiento ya pasó.", icon: <AlertTriangle size={14} />, clase: "text-red-600" },
     { id: "PENDIENTE", label: "Por vencer", ayuda: "Con saldo, todavía dentro del plazo.", icon: <Clock3 size={14} />, clase: "text-amber-600" },
-    { id: "PAGADO", label: "Pagado", ayuda: "Conciliada en el CRM (pago manual o importado desde Duemint).", icon: <CheckCircle2 size={14} />, clase: "text-emerald-600" },
+    { id: "PAGADO", label: "Pagado", ayuda: "Conciliada en el CRM (pago registrado, cartola o importación histórica).", icon: <CheckCircle2 size={14} />, clase: "text-emerald-600" },
     { id: "COMPENSADO", label: "Anulado con NC", ayuda: "Notas de crédito por el total: no queda nada que cobrar.", icon: <MinusCircle size={14} />, clase: "text-slate-400" },
 ];
 

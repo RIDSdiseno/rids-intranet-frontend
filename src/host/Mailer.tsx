@@ -24,6 +24,7 @@ import {
 
 import {
   Modal,
+  Select,
   notification,
 } from "antd";
 
@@ -423,15 +424,15 @@ export default function Mailer() {
       false
     );
 
+  /* Empresas elegidas: sus solicitantes activos quedan marcados y la lista se filtra a ellas */
   const [
-    empresaId,
-    setEmpresaId,
+    empresaIds,
+    setEmpresaIds,
   ] =
     useState<
-      number |
-      null
+      number[]
     >(
-      null
+      []
     );
 
   const [
@@ -946,17 +947,17 @@ export default function Mailer() {
     ]
   );
 
+  /* Se cargan todos los solicitantes activos una vez; las empresas filtran en el navegador */
   useEffect(
     () => {
 
       void loadSolicitantes(
-        empresaId
+        null
       );
 
     },
     [
       loadSolicitantes,
-      empresaId,
     ]
   );
 
@@ -968,9 +969,14 @@ export default function Mailer() {
   const reload =
     async () => {
 
+      /* Recargar deja todo desmarcado: también se limpian las empresas elegidas */
+      setEmpresaIds(
+        []
+      );
+
       await Promise.allSettled([
         loadSolicitantes(
-          empresaId
+          null
         ),
 
         loadEmpresas(
@@ -1015,13 +1021,26 @@ export default function Mailer() {
             .trim()
             .toLowerCase();
 
+        const base =
+          empresaIds.length > 0
+            ? solicitantes.filter(
+              (
+                item
+              ) =>
+                item.empresa?.id_empresa !== undefined &&
+                empresaIds.includes(
+                  item.empresa.id_empresa
+                )
+            )
+            : solicitantes;
+
         if (
           !query
         ) {
-          return solicitantes;
+          return base;
         }
 
-        return solicitantes.filter(
+        return base.filter(
           (
             item
           ) =>
@@ -1057,6 +1076,7 @@ export default function Mailer() {
       [
         search,
         solicitantes,
+        empresaIds,
       ]
     );
 
@@ -1189,6 +1209,74 @@ export default function Mailer() {
 
         return next;
       }
+    );
+  }
+
+
+  // =================================================
+  // EMPRESAS: marcar / desmarcar a todos sus solicitantes activos
+  // =================================================
+
+  function cambiarEmpresas(
+    nuevas: number[]
+  ) {
+    const agregadas =
+      nuevas.filter(
+        (id) =>
+          !empresaIds.includes(id)
+      );
+
+    const quitadas =
+      empresaIds.filter(
+        (id) =>
+          !nuevas.includes(id)
+      );
+
+    setSelected(
+      (
+        current
+      ) => {
+        const output = {
+          ...current,
+        };
+
+        solicitantes.forEach(
+          (
+            item
+          ) => {
+            const idEmpresa =
+              item.empresa?.id_empresa;
+
+            if (
+              idEmpresa === undefined
+            ) {
+              return;
+            }
+
+            if (
+              agregadas.includes(idEmpresa)
+            ) {
+              output[item.id_solicitante] =
+                true;
+            } else if (
+              quitadas.includes(idEmpresa)
+            ) {
+              output[item.id_solicitante] =
+                false;
+            }
+          }
+        );
+
+        return output;
+      }
+    );
+
+    setSelectAll(
+      false
+    );
+
+    setEmpresaIds(
+      nuevas
     );
   }
 
@@ -2546,107 +2634,69 @@ export default function Mailer() {
               </div>
 
 
-              <select
-                value={
+              <Select
+                mode="multiple"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                maxTagCount="responsive"
+                disabled={
                   showTecnicos
-                    ? "tecnicos"
-                    : empresaId
-                      ? `company:${empresaId}`
-                      : ""
+                }
+                value={
+                  empresaIds
                 }
                 onChange={
-                  (
-                    event
-                  ) => {
-
-                    const value =
-                      event
-                        .target
-                        .value;
-
-                    if (
-                      value ===
-                      "tecnicos"
-                    ) {
-
-                      setShowTecnicos(
-                        true
-                      );
-
-                      setEmpresaId(
-                        null
-                      );
-
-                      return;
-                    }
-
-                    if (
-                      value.startsWith(
-                        "company:"
-                      )
-                    ) {
-
-                      setEmpresaId(
-                        Number(
-                          value.split(
-                            ":"
-                          )[1]
-                        )
-                      );
-
-                      setShowTecnicos(
-                        false
-                      );
-
-                      return;
-                    }
-
-                    setEmpresaId(
-                      null
-                    );
-
-                    setShowTecnicos(
-                      false
-                    );
-                  }
+                  cambiarEmpresas
                 }
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 sm:w-56"
-              >
-
-                <option value="">
-                  Todas las empresas
-                </option>
-
-                <optgroup label="Empresas">
-
-                  {empresas.map(
+                placeholder="Todas las empresas"
+                options={
+                  empresas.map(
                     (
                       empresa
-                    ) => (
-                      <option
-                        key={
-                          `c-${empresa.id_empresa}`
-                        }
-                        value={
-                          `company:${empresa.id_empresa}`
-                        }
-                      >
-                        {
-                          empresa.nombre
-                        }
-                      </option>
+                    ) => {
+                      const cantidad =
+                        solicitantes.filter(
+                          (
+                            item
+                          ) =>
+                            item.empresa?.id_empresa ===
+                            empresa.id_empresa
+                        ).length;
+
+                      return {
+                        value:
+                          empresa.id_empresa,
+                        label:
+                          `${empresa.nombre} (${cantidad})`,
+                      };
+                    }
+                  )
+                }
+                className="w-full sm:w-80"
+              />
+
+              <button
+                type="button"
+                onClick={
+                  () =>
+                    setShowTecnicos(
+                      (
+                        current
+                      ) =>
+                        !current
                     )
-                  )}
-
-                </optgroup>
-
-                <optgroup label="Técnicos RIDS">
-                  <option value="tecnicos">
-                    RIDS (ver todos)
-                  </option>
-                </optgroup>
-
-              </select>
+                }
+                className={
+                  showTecnicos
+                    ? "h-9 whitespace-nowrap rounded-xl border border-cyan-400 bg-cy    an-50 px-3 text-sm font-semibold text-cyan-700 transition"
+                    : "h-9 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 transition hover:border-cyan-300"
+                }
+              >
+                {showTecnicos
+                  ? "Ver solicitantes"
+                  : "Técnicos RIDS"}
+              </button>
 
             </div>
 
