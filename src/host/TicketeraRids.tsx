@@ -100,6 +100,18 @@ type Ticket = {
     lastActivityAt?: string;
     lastMessageDirection?: "INBOUND" | "OUTBOUND" | "INTERNAL" | null;
     sla?: TicketSla;
+    aiNoTicket?: boolean | null;
+    aiNoTicketTipo?: string | null;
+    aiNoTicketMotivo?: string | null;
+};
+
+const TIPO_NO_TICKET_LABEL: Record<string, string> = {
+    RESPUESTA_AUTOMATICA: "Respuesta automática",
+    BOLETIN_PUBLICIDAD: "Boletín o publicidad",
+    NOTIFICACION_SISTEMA: "Notificación de sistema",
+    AGRADECIMIENTO_CIERRE: "Agradecimiento / cierre",
+    SPAM: "Spam",
+    OTRO: "Otro",
 };
 
 type Empresa = { id_empresa: number; nombre: string };
@@ -2114,6 +2126,19 @@ export default function TicketeraRids() {
                                                                 <Tag icon={activityMeta.icon} color={activityMeta.color} className="m-0">
                                                                     {activityMeta.label}
                                                                 </Tag>
+
+                                                                {!isCliente && ticket.aiNoTicket && ticket.status !== "CLOSED" && (
+                                                                    <Tag
+                                                                        color="orange"
+                                                                        className="m-0"
+                                                                        title={ticket.aiNoTicketMotivo ?? "La IA cree que este correo no necesita atención de soporte."}
+                                                                    >
+                                                                        Posible no-ticket
+                                                                        {ticket.aiNoTicketTipo
+                                                                            ? ` · ${TIPO_NO_TICKET_LABEL[ticket.aiNoTicketTipo] ?? ticket.aiNoTicketTipo}`
+                                                                            : ""}
+                                                                    </Tag>
+                                                                )}
 
                                                                 {activityText && (
                                                                     <span className="text-[13px] text-gray-500 flex items-center gap-1">

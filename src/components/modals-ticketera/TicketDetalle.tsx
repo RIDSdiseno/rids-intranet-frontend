@@ -34,6 +34,9 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/api";
 import { useAuth } from "../../components/hooks/useAuth"
 
+import TicketIaPanel from "./TicketIaPanel";
+import RedaccionIaBoton from "./RedaccionIaBoton";
+
 const API_URL =
     (import.meta as any).env?.VITE_API_URL || "http://localhost:4000/api";
 
@@ -71,6 +74,12 @@ type TicketDetail = {
     slaCycleNumber?: number;
     lastReopenedAt?: string | null;
     fromEmail?: string;
+    aiSummary?: string | null;
+    aiSummaryAt?: string | null;
+    aiSummaryDetalle?: unknown;
+    aiNoTicket?: boolean | null;
+    aiNoTicketTipo?: string | null;
+    aiNoTicketMotivo?: string | null;
     empresa?: { nombre: string };
     requester?: { nombre: string; email?: string };
     assignee?: { id_tecnico: number; nombre: string; email?: string };
@@ -1087,6 +1096,14 @@ Soporte Técnico`
                     <h1 className="text-lg xl:text-[20px] font-semibold text-gray-900 leading-tight">
                         {ticketDetalle.subject}
                     </h1>
+
+                    {!isCliente && (
+                        <TicketIaPanel
+                            ticket={ticketDetalle}
+                            onActualizado={() => loadTicket({ silent: true, initializeReply: false })}
+                            onCerrar={() => updateTicket({ status: "CLOSED" })}
+                        />
+                    )}
                 </div>
 
                 <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_280px] bg-white rounded-b-2xl overflow-hidden border border-gray-200 border-t-0 shadow-sm">
@@ -1382,6 +1399,14 @@ Soporte Técnico`
                                                                 </div>
 
                                                                 <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                                                                    {!isCliente && (
+                                                                        <RedaccionIaBoton
+                                                                            ticketId={ticketDetalle.id}
+                                                                            texto={replyText}
+                                                                            onTexto={setReplyText}
+                                                                        />
+                                                                    )}
+
                                                                     <div className="relative">
                                                                         <Input.TextArea
                                                                             value={replyText}
