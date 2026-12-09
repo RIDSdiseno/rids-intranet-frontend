@@ -2,11 +2,12 @@
 // Resumen del ticket generado por IA y aviso «posible no-ticket» (solo usuarios internos).
 // Fuente: Ticket.aiSummary / aiNoTicket (los llena el backend al crear y al responder el cliente).
 // Al abrir el ticket, si no tiene resumen o hay mensajes posteriores al resumen, se genera solo.
-// Línea corta siempre visible + «Ver detalle» con problema, datos clave, lo hecho, pendiente y adjuntos.
+// Línea corta siempre visible + «Ver detalle» con problema, datos clave, lo hecho, pendiente y adjuntos,
+// más «Posible solución» y «Soluciones anteriores» (tickets parecidos ya cerrados, con enlace).
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Popconfirm, Tooltip, message } from "antd";
-import { CloseCircleOutlined, DownOutlined, LoadingOutlined, ReloadOutlined, RobotOutlined, UpOutlined } from "@ant-design/icons";
+import { Button, Popconfirm, Tooltip, message } from "antd";
+import { CloseCircleOutlined, DownOutlined, ExclamationCircleFilled, LoadingOutlined, ReloadOutlined, RobotOutlined, UpOutlined } from "@ant-design/icons";
 
 import { api } from "../../api/api";
 
@@ -37,6 +38,9 @@ type DetalleResumen = {
     acciones: string[];
     pendiente: string;
     adjuntos: string[];
+    solucionesAnteriores: Array<{ ticketId: number; solucion: string }>;
+    posibleSolucion: string;
+    ticketsRevisados: number | null;
 };
 
 /** Lee el JSON guardado sin confiar en su forma (resúmenes antiguos no lo tienen). */
@@ -45,14 +49,26 @@ function leerDetalle(valor: unknown): DetalleResumen | null {
     const v = valor as Record<string, unknown>;
     const texto = (x: unknown) => (typeof x === "string" ? x.trim() : "");
     const lista = (x: unknown) => (Array.isArray(x) ? x.map(texto).filter(Boolean) : []);
+    const soluciones = (Array.isArray(v.solucionesAnteriores) ? v.solucionesAnteriores : [])
+        .map((s) => {
+            const o = (s ?? {}) as Record<string, unknown>;
+            return { ticketId: Number(o.ticketId), solucion: texto(o.solucion) };
+        })
+        .filter((s) => Number.isInteger(s.ticketId) && s.ticketId > 0 && s.solucion);
     const d = {
         problema: texto(v.problema),
         datosClave: lista(v.datosClave),
         acciones: lista(v.acciones),
         pendiente: texto(v.pendiente),
         adjuntos: lista(v.adjuntos),
+        solucionesAnteriores: soluciones,
+        posibleSolucion: texto(v.posibleSolucion),
+        /** null en resúmenes generados antes de esta versión */
+        ticketsRevisados: typeof v.ticketsRevisados === "number" ? v.ticketsRevisados : null,
     };
-    return d.problema || d.pendiente || d.datosClave.length || d.acciones.length || d.adjuntos.length ? d : null;
+    return d.problema || d.pendiente || d.datosClave.length || d.acciones.length || d.adjuntos.length || soluciones.length
+        ? d
+        : null;
 }
 
 /** Si el último mensaje es más nuevo que esto, el backend ya está preparando el resumen: no se pide de nuevo. */
@@ -162,35 +178,34 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
     return (
         <div className="mt-3 space-y-2">
             {mostrarNoTicket && (
-                <Alert
-                    type="warning"
-                    showIcon
-                    message={
-                        <span className="font-semibold">
-                            Posiblemente no es un ticket
-                            {ticket.aiNoTicketTipo ? ` · ${TIPO_NO_TICKET_LABEL[ticket.aiNoTicketTipo] ?? ticket.aiNoTicketTipo}` : ""}
+                <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[13px]">
+                    <ExclamationCircleFilled className="shrink-0 text-amber-500" />
+                    <Tooltip title={ticket.aiNoTicketMotivo || "La IA cree que este correo no necesita atención de soporte."}>
+                        <span className="min-w-0 flex-1 truncate text-slate-700">
+                            <span className="font-semibold text-amber-800">
+                                Posible no-ticket
+                                {ticket.aiNoTicketTipo ? ` · ${TIPO_NO_TICKET_LABEL[ticket.aiNoTicketTipo] ?? ticket.aiNoTicketTipo}` : ""}
+                            </span>
+                            {ticket.aiNoTicketMotivo && <span className="text-slate-500"> — {ticket.aiNoTicketMotivo}</span>}
                         </span>
-                    }
-                    description={ticket.aiNoTicketMotivo || "La IA cree que este correo no necesita atención de soporte."}
-                    action={
-                        <div className="flex flex-col gap-1">
-                            <Popconfirm
-                                title="Cerrar ticket"
-                                description="Se cierra sin responder al cliente."
-                                okText="Cerrar"
-                                cancelText="Cancelar"
-                                onConfirm={() => void onCerrar()}
-                            >
-                                <Button size="small" danger icon={<CloseCircleOutlined />}>
-                                    Cerrar ticket
-                                </Button>
-                            </Popconfirm>
-                            <Button size="small" loading={marcando} onClick={() => void esTicket()}>
-                                Sí es un ticket
+                    </Tooltip>
+                    <div className="flex shrink-0 items-center gap-1">
+                        <Popconfirm
+                            title="Cerrar ticket"
+                            description="Se cierra sin responder al cliente."
+                            okText="Cerrar"
+                            cancelText="Cancelar"
+                            onConfirm={() => void onCerrar()}
+                        >
+                            <Button size="small" type="link" danger icon={<CloseCircleOutlined />} className="px-1">
+                                Cerrar
                             </Button>
-                        </div>
-                    }
-                />
+                        </Popconfirm>
+                        <Button size="small" type="link" loading={marcando} onClick={() => void esTicket()} className="px-1">
+                            Sí es un ticket
+                        </Button>
+                    </div>
+                </div>
             )}
 
             <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-gradient-to-r from-blue-50 to-white px-4 py-3 shadow-sm">
@@ -244,6 +259,48 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
                                 {detalle.datosClave.length > 0 && <SeccionDetalle titulo="Datos clave" items={detalle.datosClave} />}
                                 {detalle.acciones.length > 0 && <SeccionDetalle titulo="Lo que se ha hecho" items={detalle.acciones} />}
                                 {detalle.adjuntos.length > 0 && <SeccionDetalle titulo="Adjuntos" items={detalle.adjuntos} />}
+
+                                {detalle.solucionesAnteriores.length === 0 && detalle.ticketsRevisados !== null && (
+                                    <p className="text-xs text-slate-400 md:col-span-2">
+                                        {detalle.ticketsRevisados === 0
+                                            ? "Soluciones anteriores: no hay tickets cerrados parecidos en los últimos 6 meses."
+                                            : `Soluciones anteriores: se revisaron ${detalle.ticketsRevisados} ticket(s) parecido(s), pero ninguno trata del mismo problema.`}
+                                    </p>
+                                )}
+                                {detalle.solucionesAnteriores.length > 0 && (
+                                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 md:col-span-2">
+                                        {detalle.posibleSolucion && (
+                                            <div className="mb-2">
+                                                <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                                                    Posible solución
+                                                    <span className="ml-1 font-normal normal-case tracking-normal text-emerald-600">
+                                                        · según tickets anteriores, verifícala antes de aplicarla
+                                                    </span>
+                                                </div>
+                                                <p className="leading-relaxed">{detalle.posibleSolucion}</p>
+                                            </div>
+                                        )}
+                                        <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                                            Soluciones anteriores
+                                        </div>
+                                        <ul className="space-y-0.5 leading-relaxed">
+                                            {detalle.solucionesAnteriores.map((s) => (
+                                                <li key={s.ticketId}>
+                                                    <a
+                                                        href={`/helpdesk/tickets/${s.ticketId}`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="mr-1 font-semibold text-emerald-700 hover:underline"
+                                                        title="Abrir ese ticket en otra pestaña"
+                                                    >
+                                                        #{s.ticketId}
+                                                    </a>
+                                                    — {s.solucion}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </>

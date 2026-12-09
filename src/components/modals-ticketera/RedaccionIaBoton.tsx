@@ -6,7 +6,9 @@
 
 import { useEffect, useState } from "react";
 import { Alert, Button, Dropdown, Input, Modal, Tooltip, message } from "antd";
-import { BulbOutlined, EditOutlined, FormOutlined, LoadingOutlined, RobotOutlined, UndoOutlined } from "@ant-design/icons";
+import { BulbOutlined, EditOutlined, FormOutlined, LoadingOutlined, RobotOutlined, UndoOutlined, SnippetsOutlined } from "@ant-design/icons";
+
+import RespuestasGuardadasModal from "./RespuestasGuardadasModal";
 
 import { api } from "../../api/api";
 
@@ -26,9 +28,14 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
     const [menuAbierto, setMenuAbierto] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const [respuestasAbierto, setRespuestasAbierto] = useState(false);
+    /** Título de la respuesta guardada en que se basó la última sugerencia de la IA. */
+    const [basadaEn, setBasadaEn] = useState<string | null>(null);
+
     /* Al cambiar de ticket se olvida el «Deshacer» */
     useEffect(() => {
         setAnterior(null);
+        setBasadaEn(null);
     }, [ticketId]);
 
     /* Si el técnico edita el texto generado, «Deshacer» sigue disponible hasta que lo use o vuelva a generar */
@@ -43,7 +50,10 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
         setCargando(modo);
         setError(null);
         try {
-            const resp = await api.post<{ ok: boolean; data: { texto: string; restantes?: number | null } }>(`/helpdesk/tickets/${ticketId}/ia/redactar`, {
+            const resp = await api.post<{
+                ok: boolean;
+                data: { texto: string; basadaEn?: { id: number; titulo: string } | null; restantes?: number | null };
+            }>(`/helpdesk/tickets/${ticketId}/ia/redactar`, {
                 modo,
                 texto,
                 instruccion: extra?.instruccion,
@@ -56,6 +66,7 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
             }
 
             setAnterior({ texto, generado });
+            setBasadaEn(resp.data?.data?.basadaEn?.titulo ?? null);
             onTexto(generado);
 
             const restantes = resp.data?.data?.restantes;
@@ -81,6 +92,14 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
         if (!anterior) return;
         onTexto(anterior.texto);
         setAnterior(null);
+        setBasadaEn(null);
+    };
+
+    /* Inserta una respuesta guardada (reemplaza el texto; «Deshacer» la quita) */
+    const insertarGuardada = (nuevo: string) => {
+        setAnterior({ texto, generado: nuevo });
+        setBasadaEn(null);
+        onTexto(nuevo);
     };
 
     return (
@@ -95,10 +114,13 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
                         { key: "SUGERIR", icon: <BulbOutlined />, label: "Sugerir respuesta" },
                         { key: "MEJORAR", icon: <EditOutlined />, label: "Mejorar mi texto" },
                         { key: "INDICACIONES", icon: <FormOutlined />, label: "Escribir con indicaciones…" },
+                        { type: "divider" },
+                        { key: "RESPUESTAS", icon: <SnippetsOutlined />, label: "Respuestas guardadas…" },
                     ],
                     onClick: ({ key }) => {
                         setMenuAbierto(false);
                         if (key === "INDICACIONES") setIndicacionesAbierto(true);
+                        else if (key === "RESPUESTAS") setRespuestasAbierto(true);
                         else void redactar(key as Modo);
                     },
                 }}
@@ -122,13 +144,20 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
                 </Tooltip>
             )}
 
+            {basadaEn && (
+                <span className="whitespace-nowrap text-[11px] text-slate-500" title="La IA usó esta respuesta guardada como base">
+                    <SnippetsOutlined className="mr-1 text-blue-500" />
+                    Basada en «{basadaEn}»
+                </span>
+            )}
+
             <button
                 type="button"
                 disabled={cargando !== null}
                 onClick={() => setMenuAbierto(true)}
                 className="text-left text-[11px] text-blue-600 hover:text-blue-800 hover:underline disabled:cursor-default disabled:text-gray-400 disabled:no-underline"
             >
-                Haz clic aquí para ver sugerencias de respuesta, mejorar tu texto o redactar a partir de tus indicaciones.
+                Haz clic aquí para ver sugerencias de respuesta, usar respuestas guardadas, mejorar tu texto o redactar a partir de tus indicaciones.
                 <span className="ml-1 text-gray-400">Revisa siempre el texto antes de enviarlo.</span>
             </button>
 
@@ -178,6 +207,13 @@ export default function RedaccionIaBoton({ ticketId, texto, onTexto }: Props) {
                     }}
                 />
             </Modal>
+
+            <RespuestasGuardadasModal
+                open={respuestasAbierto}
+                onClose={() => setRespuestasAbierto(false)}
+                textoActual={texto}
+                onInsertar={insertarGuardada}
+            />
         </div>
     );
 }

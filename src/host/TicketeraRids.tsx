@@ -17,6 +17,7 @@ import {
     Dropdown,
     Pagination,
     DatePicker,
+    Tooltip,
 } from "antd";
 import type { MenuProps } from "antd";
 import dayjs from "dayjs";
@@ -36,7 +37,8 @@ import {
     BellOutlined,
     SettingOutlined,
     DeleteOutlined,
-    LockOutlined
+    LockOutlined,
+    RobotOutlined,
 } from "@ant-design/icons";
 
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -103,7 +105,34 @@ type Ticket = {
     aiNoTicket?: boolean | null;
     aiNoTicketTipo?: string | null;
     aiNoTicketMotivo?: string | null;
+    aiSummary?: string | null;
+    aiSummaryDetalle?: unknown;
 };
+
+/** Contenido del tooltip «Resumen IA» del listado: línea corta + problema + pendiente. */
+function ResumenIaTooltip({ resumen, detalle }: { resumen: string; detalle: unknown }) {
+    const d = detalle && typeof detalle === "object" ? (detalle as Record<string, unknown>) : {};
+    const problema = typeof d.problema === "string" ? d.problema.trim() : "";
+    const pendiente = typeof d.pendiente === "string" ? d.pendiente.trim() : "";
+
+    return (
+        <div className="space-y-1.5 text-[13px] leading-snug">
+            <div className="font-semibold">{resumen}</div>
+            {problema && (
+                <div>
+                    <span className="font-semibold text-blue-200">Problema: </span>
+                    {problema}
+                </div>
+            )}
+            {pendiente && (
+                <div>
+                    <span className="font-semibold text-amber-200">Pendiente: </span>
+                    {pendiente}
+                </div>
+            )}
+        </div>
+    );
+}
 
 const TIPO_NO_TICKET_LABEL: Record<string, string> = {
     RESPUESTA_AUTOMATICA: "Respuesta automática",
@@ -2126,6 +2155,18 @@ export default function TicketeraRids() {
                                                                 <Tag icon={activityMeta.icon} color={activityMeta.color} className="m-0">
                                                                     {activityMeta.label}
                                                                 </Tag>
+
+                                                                {!isCliente && ticket.aiSummary && (
+                                                                    <Tooltip
+                                                                        title={<ResumenIaTooltip resumen={ticket.aiSummary} detalle={ticket.aiSummaryDetalle} />}
+                                                                        placement="bottomLeft"
+                                                                        overlayStyle={{ maxWidth: 420 }}
+                                                                    >
+                                                                        <Tag color="blue" icon={<RobotOutlined />} className="m-0 cursor-help">
+                                                                            Resumen del Ticket
+                                                                        </Tag>
+                                                                    </Tooltip>
+                                                                )}
 
                                                                 {!isCliente && ticket.aiNoTicket && ticket.status !== "CLOSED" && (
                                                                     <Tag
