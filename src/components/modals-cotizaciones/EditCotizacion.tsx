@@ -32,6 +32,7 @@ import { useApi } from "./UseApi"; // ajusta la ruta si es necesario
 
 import { formatearPrecio, calcularTotales, calcularValoresItem, estadoConfig, redondearDecimal, normalizarCLP, formatearMontoFinal, itemEnSeccion, ordenarSecciones } from "./utils";
 import EditServicioModal from "./EditServicio";
+import InputDecimal from "./InputDecimal";
 import SeccionesCotizacionPanel from "./SeccionesCotizacionPanel";
 
 interface EditCotizacionModalProps {
@@ -941,34 +942,19 @@ max-w-[1800px]
                                                         Tasa de Cambio
                                                     </label>
                                                     <div className="relative">
-                                                        <input
-                                                            type="number"
-                                                            step={0.01}
-                                                            inputMode="decimal"
-                                                            min={1}
-                                                            value={
-                                                                cotizacion.tasaCambio ||
-                                                                1
-                                                            }
-                                                            onChange={(e) => {
-                                                                const value =
-                                                                    e.currentTarget
-                                                                        .valueAsNumber;
-
+                                                        {/* Acepta decimales: «950,25» o «950.25» */}
+                                                        <InputDecimal
+                                                            value={cotizacion.tasaCambio || 1}
+                                                            miles={false}
+                                                            onChange={(tasa) => {
+                                                                if (tasa === null || tasa < 1) return;
                                                                 onUpdateCotizacion({
                                                                     ...cotizacion,
-
-                                                                    tasaCambio:
-                                                                        Number.isNaN(value)
-                                                                            ? 1
-                                                                            : Math.max(
-                                                                                1,
-                                                                                value
-                                                                            ),
+                                                                    tasaCambio: tasa,
                                                                 });
                                                             }}
                                                             className="w-full border-2 border-blue-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all bg-white pr-12"
-                                                            placeholder="0.00"
+                                                            placeholder="Ej: 950,25"
                                                         />
                                                         <div className="absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-500 text-sm">
                                                             CLP

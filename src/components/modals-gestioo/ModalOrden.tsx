@@ -502,7 +502,7 @@ export const ModalOrden: React.FC<ModalOrdenProps> = ({
                                         <div>
                                             <label className="block text-xs font-medium text-slate-600 mb-1">
                                                 Área
-                                                <Tooltip title="Entrada: el equipo ingresa al taller. Domicilio: atención en dependencias del cliente. Salida (solo al editar): el equipo deja el taller; luego el área ya no se puede cambiar.">
+                                                <Tooltip title="Entrada: el equipo ingresa al taller. Domicilio: atención en dependencias del cliente. Salida: el equipo deja el taller; al crear una orden nueva es una «salida directa» sin ingreso previo. Una vez en salida, el área ya no se puede cambiar.">
                                                     <InfoCircleOutlined className="ml-1 text-slate-400 cursor-help" />
                                                 </Tooltip>
                                             </label>
@@ -544,9 +544,13 @@ export const ModalOrden: React.FC<ModalOrdenProps> = ({
                                                     Domicilio
                                                 </option>
 
-                                                {isEditing && (
+                                                {isEditing ? (
                                                     <option value="salida">
                                                         Salida
+                                                    </option>
+                                                ) : (
+                                                    <option value="salida">
+                                                        Salida directa (sin ingreso)
                                                     </option>
                                                 )}
                                             </select>

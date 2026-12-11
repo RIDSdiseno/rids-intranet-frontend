@@ -27,6 +27,8 @@ import { formatearPrecio, calcularTotales, calcularValoresItem, estadoConfig, no
 
 import { message } from "antd";
 import EditServicioModal from "./EditServicio";
+import ArmarCotizacionIaModal from "./ArmarCotizacionIaModal";
+import InputDecimal from "./InputDecimal";
 
 // Props del modal de creación de cotización
 interface CreateCotizacionModalProps {
@@ -84,8 +86,6 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
     onEditarPersona,
     onEditarProducto,
     onCrearServicio,
-    onCrearYEnviarCotizacion,
-    totales,
     apiLoading,
     onAbrirCrearEquipo,
     onAbrirSeleccionEquipo,
@@ -311,11 +311,6 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
     // Obtener sección activa
     const seccionActiva = formData.secciones.find(s => s.id === formData.seccionActiva);
     const itemsSeccionActiva = items.filter(item => item.seccionId === formData.seccionActiva);
-
-    type DescripcionProducto = {
-        nombre: string;
-        descripcion: string;
-    };
 
     const handleUpdateItem = (id: number, field: string, value: any) => {
         onUpdateItem(id, field, value);
@@ -1067,34 +1062,19 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                                     <label className="block text-xs font-medium text-blue-700 mb-1">
                                                         Tasa de Cambio (CLP → USD)
                                                     </label>
-                                                    <input
-                                                        type="number"
-                                                        step={0.01}
-                                                        inputMode="decimal"
-                                                        min={1}
-                                                        value={
-                                                            formData.tasaCambio
-                                                        }
-                                                        onChange={(e) => {
-                                                            const tasa =
-                                                                e.currentTarget
-                                                                    .valueAsNumber;
-
-                                                            if (
-                                                                Number.isNaN(tasa) ||
-                                                                tasa < 1
-                                                            ) {
-                                                                return;
-                                                            }
-
+                                                    {/* Acepta decimales: «950,25» o «950.25» */}
+                                                    <InputDecimal
+                                                        value={formData.tasaCambio}
+                                                        miles={false}
+                                                        onChange={(tasa) => {
+                                                            if (tasa === null || tasa < 1) return;
                                                             setFormData({
                                                                 ...formData,
-                                                                tasaCambio:
-                                                                    tasa,
+                                                                tasaCambio: tasa,
                                                             });
                                                         }}
                                                         className="w-full border border-blue-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-400"
-                                                        placeholder="Ej: 950"
+                                                        placeholder="Ej: 950,25"
                                                     />
                                                     <p className="text-xs text-blue-600 mt-1">
                                                         <strong>Equivalencia:</strong> 1 USD = {formData.tasaCambio.toLocaleString("es-CL")} CLP
@@ -1244,6 +1224,12 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                     >
                                         + Nuevo servicio
                                     </button>
+
+                                    {/* La IA propone ítems del catálogo; se revisan antes de agregarlos a la sección activa */}
+                                    <ArmarCotizacionIaModal
+                                        seccionId={seccionActiva.id}
+                                        onAgregar={(nuevos) => setItems((prev) => [...prev, ...nuevos])}
+                                    />
 
                                 </div>
                             )}

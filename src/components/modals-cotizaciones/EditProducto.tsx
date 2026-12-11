@@ -10,6 +10,7 @@ import {
 } from "@ant-design/icons";
 import { calcularPrecioTotal, calcularPorcGanancia } from "./utils";
 import { useApi } from "./UseApi";
+import InputDecimal from "./InputDecimal";
 
 import {
     Tooltip,
@@ -17,25 +18,7 @@ import {
 
 const MAX_DESCRIPCION_PRODUCTO = 150;
 
-const formatearNumeroCLPInput = (
-    valor: number | string | null | undefined
-) => {
-    const numero = Number(valor) || 0;
-
-    if (numero <= 0) {
-        return "";
-    }
-
-    return Math.round(numero).toLocaleString("es-CL");
-};
-
-const parsearNumeroCLPInput = (valor: string) => {
-    const limpio = valor
-        .replace(/\./g, "")
-        .replace(/[^\d]/g, "");
-
-    return Number(limpio) || 0;
-};
+// Los montos usan InputDecimal (acepta decimales en formato chileno).
 
 //  Props del modal de edición de producto
 interface EditProductoModalProps {
@@ -560,21 +543,11 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
 
                             {/* COSTO */}
                             <div className="flex flex-col gap-2">
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={formatearNumeroCLPInput(
-                                        formData.precio
-                                    )}
-                                    onChange={(e) => {
-                                        const value =
-                                            parsearNumeroCLPInput(
-                                                e.target.value
-                                            );
-
-                                        handlePrecioChange(value);
-                                    }}
-                                    placeholder="Costo"
+                                {/* Acepta decimales: «18.500,50» o «18500,5» */}
+                                <InputDecimal
+                                    value={formData.precio}
+                                    onChange={(valor) => handlePrecioChange(valor ?? 0)}
+                                    placeholder="Costo (ej. 18.500,50)"
                                     className="border rounded-xl px-3 py-2"
                                 />
 
@@ -658,31 +631,12 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
 
                             {/* PRECIO DE VENTA */}
                             <div className="flex flex-col gap-2">
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={formatearNumeroCLPInput(
-                                        formData.precioTotal
-                                    )}
-                                    onChange={(e) => {
-                                        const value =
-                                            parsearNumeroCLPInput(
-                                                e.target.value
-                                            );
-
-                                        handlePrecioTotalChange(
-                                            value
-                                        );
-                                    }}
+                                {/* Acepta decimales; muestra el precio con sus decimales (ej. 6.122,46) */}
+                                <InputDecimal
+                                    value={formData.precioTotal}
+                                    onChange={(valor) => handlePrecioTotalChange(valor ?? 0)}
                                     placeholder="Precio venta"
-                                    className="
-                border
-                rounded-xl
-                px-3
-                py-2
-                font-semibold
-                text-emerald-700
-            "
+                                    className="border rounded-xl px-3 py-2 font-semibold text-emerald-700"
                                 />
 
                                 <div className="text-xs font-semibold text-slate-600">

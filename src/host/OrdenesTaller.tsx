@@ -547,7 +547,13 @@ const OrdenesTaller: React.FC = () => {
 
             await http.post("/detalle-trabajo-gestioo", payload);
 
-            setToast({ type: "success", message: "Trabajo creado exitosamente" });
+            setToast({
+                type: "success",
+                message:
+                    formData.area === "salida"
+                        ? "Salida directa registrada"
+                        : "Trabajo creado exitosamente",
+            });
 
             setFormData({
                 tipoTrabajo: "",

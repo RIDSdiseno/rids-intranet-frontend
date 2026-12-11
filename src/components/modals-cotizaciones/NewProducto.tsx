@@ -13,8 +13,12 @@ import { message, Tooltip } from "antd";
 import { calcularPrecioTotal, calcularPorcGanancia } from "./utils";
 import type { ProductoForm } from "./types";
 import { useApi } from "./UseApi";
+import InputDecimal from "./InputDecimal";
 
 const MAX_DESCRIPCION_PRODUCTO = 150;
+
+// Última tasa USD → CLP usada al crear un producto con costo en dólares (sugerencia para el siguiente).
+const CLAVE_ULTIMA_TASA_USD = "producto-ultima-tasa-usd";
 
 const formatearNumeroCLPInput = (valor: number | string | null | undefined) => {
     const numero = Number(valor) || 0;
@@ -57,6 +61,19 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
     const { fetchApi } = useApi();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [conIVA, setConIVA] = useState(false);
+
+    // Costo en dólares: se convierte a CLP con la tasa que escribe el usuario.
+    // En la base se sigue guardando en CLP (sin cambios de esquema).
+    const [monedaCosto, setMonedaCosto] = useState<"CLP" | "USD">("CLP");
+    const [costoUSD, setCostoUSD] = useState<number | null>(null);
+    const [tasaUSD, setTasaUSD] = useState<number | null>(() => {
+        try {
+            const v = Number(localStorage.getItem(CLAVE_ULTIMA_TASA_USD));
+            return Number.isFinite(v) && v >= 1 ? v : null;
+        } catch {
+            return null;
+        }
+    });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -133,6 +150,15 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
             });
 
             const nuevoProducto = nuevoProductoResp.data;
+
+            // Recordar la tasa usada para sugerirla en el próximo producto en dólares.
+            if (monedaCosto === "USD" && tasaUSD && tasaUSD >= 1) {
+                try {
+                    localStorage.setItem(CLAVE_ULTIMA_TASA_USD, String(tasaUSD));
+                } catch {
+                    // sin almacenamiento: no pasa nada
+                }
+            }
 
             let imagenUrl = nuevoProducto.imagen;
             let publicId = nuevoProducto.publicId;
@@ -225,6 +251,30 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
             "porcGanancia",
             calcularPorcGanancia(costoBase, precioTotal)
         );
+    };
+
+    // Costo USD × tasa → costo CLP (2 decimales). Sin costo o sin tasa válida, el costo queda en 0.
+    const actualizarCostoUSD = (usd: number | null, tasa: number | null) => {
+        const tasaValida = tasa !== null && tasa >= 1 ? tasa : null;
+        setCostoUSD(usd);
+        setTasaUSD(tasa);
+        handlePrecioChange(
+            usd && tasaValida ? Math.round(usd * tasaValida * 100) / 100 : 0
+        );
+    };
+
+    const cambiarMonedaCosto = (moneda: "CLP" | "USD") => {
+        setMonedaCosto(moneda);
+
+        if (moneda === "USD") {
+            // Si ya había un costo en CLP y hay tasa, se propone su equivalente en USD.
+            const usd =
+                tasaUSD && Number(formData.precio) > 0
+                    ? Math.round((Number(formData.precio) / tasaUSD) * 100) / 100
+                    : null;
+            actualizarCostoUSD(usd, tasaUSD);
+        }
+        // Al volver a CLP se mantiene el costo en pesos ya calculado.
     };
 
     const handleConIVAChange = (checked: boolean) => {
@@ -441,22 +491,55 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
                             {/* COSTO */}
                             <div className="flex flex-col gap-2">
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={formatearNumeroCLPInput(formData.precio)}
-                                    onChange={(e) => {
-                                        const value =
-                                            parsearNumeroCLPInput(e.target.value);
+                                {/* Moneda del costo: USD se convierte a CLP con la tasa (se guarda en CLP) */}
+                                <div className="flex gap-2">
+                                    <select
+                                        value={monedaCosto}
+                                        onChange={(e) => cambiarMonedaCosto(e.target.value as "CLP" | "USD")}
+                                        className="border rounded-xl px-2 py-2 text-sm bg-white"
+                                        title="Moneda del costo"
+                                    >
+                                        <option value="CLP">CLP</option>
+                                        <option value="USD">USD</option>
+                                    </select>
 
-                                        handlePrecioChange(value);
-                                    }}
-                                    placeholder="Costo"
-                                    className={`border rounded-xl px-3 py-2 ${conIVA
-                                        ? "opacity-50 bg-gray-100 text-gray-400"
-                                        : ""
-                                        }`}
-                                />
+                                    {monedaCosto === "CLP" ? (
+                                        <InputDecimal
+                                            value={formData.precio}
+                                            onChange={(valor) => handlePrecioChange(valor ?? 0)}
+                                            placeholder="Costo (ej. 18.500,50)"
+                                            className={`flex-1 min-w-0 border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                                        />
+                                    ) : (
+                                        <InputDecimal
+                                            value={costoUSD}
+                                            onChange={(usd) => actualizarCostoUSD(usd, tasaUSD)}
+                                            placeholder="Costo USD (ej. 45,50)"
+                                            className={`flex-1 min-w-0 border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                                        />
+                                    )}
+                                </div>
+
+                                {monedaCosto === "USD" && (
+                                    <>
+                                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                                            <span className="shrink-0">1 USD =</span>
+                                            <InputDecimal
+                                                value={tasaUSD}
+                                                miles={false}
+                                                onChange={(tasa) => actualizarCostoUSD(costoUSD, tasa)}
+                                                placeholder="Ej: 950,25"
+                                                className="w-28 border rounded-xl px-3 py-1.5"
+                                            />
+                                            <span>CLP</span>
+                                        </div>
+                                        <div className="text-xs font-semibold text-slate-600">
+                                            {Number(formData.precio) > 0
+                                                ? `→ Costo en CLP: $${Number(formData.precio).toLocaleString("es-CL", { maximumFractionDigits: 2 })} (se guarda en pesos)`
+                                                : "Ingresa el costo en USD y la tasa del dólar."}
+                                        </div>
+                                    </>
+                                )}
 
                                 <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                                     <input

@@ -750,7 +750,9 @@ const Cotizaciones: React.FC = () => {
                 apiFetch("/servicios-gestioo")
             ]);
 
-            const productos = productosData.data || productosData.items || productosData.rows || productosData || [];
+            // Solo productos activos: los desactivados (p. ej. duplicados) no se ofrecen para cotizar.
+            const productos = (productosData.data || productosData.items || productosData.rows || productosData || [])
+                .filter((p: any) => p?.activo !== false);
             const servicios = serviciosData.data || serviciosData.items || serviciosData.rows || serviciosData || [];
 
             const productosMapeados =
@@ -831,7 +833,9 @@ const Cotizaciones: React.FC = () => {
     const cargarProductos = async (mostrarSelector = true) => {
         try {
             const data = await apiFetch("/productos-gestioo");
-            const productos = data.data || data.items || data.rows || data || [];
+            // Solo productos activos: los desactivados (p. ej. duplicados) no se ofrecen para cotizar.
+            const productos = (data.data || data.items || data.rows || data || [])
+                .filter((p: any) => p?.activo !== false);
 
             const productosMapeados =
                 productos.map((p: any) => ({
