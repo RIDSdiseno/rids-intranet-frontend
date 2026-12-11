@@ -102,7 +102,7 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
         try {
             return localStorage.getItem("ticketIaDetalleOculto") !== "1";
         } catch {
-            return true;
+            return false;
         }
     });
 

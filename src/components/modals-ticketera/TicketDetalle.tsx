@@ -24,7 +24,9 @@ import {
     MessageOutlined,
     ClockCircleOutlined,
     ExclamationCircleOutlined,
-    ArrowsAltOutlined,
+    CloseOutlined,
+    MenuFoldOutlined,
+    MenuUnfoldOutlined,
 } from "@ant-design/icons";
 import DOMPurify from "dompurify";
 import { notification } from "antd";
@@ -36,6 +38,7 @@ import { useAuth } from "../../components/hooks/useAuth"
 
 import TicketIaPanel from "./TicketIaPanel";
 import RedaccionIaBoton from "./RedaccionIaBoton";
+import RespuestaContextoPanel from "./RespuestaContextoPanel";
 
 const API_URL =
     (import.meta as any).env?.VITE_API_URL || "http://localhost:4000/api";
@@ -464,6 +467,53 @@ function getApiErrorMessage(error: any) {
 }
 
 // Componente para mostrar el detalle de un ticket, con su historial de mensajes, información del ticket, y panel de respuesta. Incluye manejo de carga, actualización, y envío de respuestas internas o al cliente, con soporte para archivos adjuntos y visualización de correos enriquecidos.
+/* =========================================================
+   BORRADOR POR TICKET (localStorage)
+   Se guarda mientras se escribe y se borra al enviar.
+========================================================= */
+
+const BORRADOR_PREFIJO = "ticket-borrador:";
+
+type BorradorTicket = { respuesta: string; nota: string; at: number };
+
+function leerBorrador(ticketId: number): BorradorTicket | null {
+    try {
+        const raw = localStorage.getItem(`${BORRADOR_PREFIJO}${ticketId}`);
+        if (!raw) return null;
+        const v = JSON.parse(raw) as Partial<BorradorTicket>;
+        return {
+            respuesta: typeof v.respuesta === "string" ? v.respuesta : "",
+            nota: typeof v.nota === "string" ? v.nota : "",
+            at: typeof v.at === "number" ? v.at : 0,
+        };
+    } catch {
+        return null;
+    }
+}
+
+function guardarBorrador(ticketId: number, respuesta: string, nota: string) {
+    try {
+        const clave = `${BORRADOR_PREFIJO}${ticketId}`;
+        if (!respuesta.trim() && !nota.trim()) {
+            localStorage.removeItem(clave);
+            return;
+        }
+        localStorage.setItem(clave, JSON.stringify({ respuesta, nota, at: Date.now() }));
+    } catch {
+        // Navegador sin almacenamiento: el borrador solo vive en memoria.
+    }
+}
+
+/** Hay un popup de antd abierto (modal, select, menú): Esc debe cerrarlo a él, no al modo respuesta. */
+function hayPopupAbierto() {
+    return Array.from(
+        document.querySelectorAll(".ant-modal-wrap, .ant-select-dropdown, .ant-dropdown, .ant-popover")
+    ).some((el) => {
+        const html = el as HTMLElement;
+        return html.getClientRects().length > 0 && getComputedStyle(html).visibility !== "hidden";
+    });
+}
+
 export default function TicketDetailPage() {
     const { isCliente } = useAuth();
     const { id } = useParams();
@@ -494,6 +544,29 @@ export default function TicketDetailPage() {
     const replyFileInputRef = useRef<HTMLInputElement>(null);
 
     const [showReplyPanel, setShowReplyPanel] = useState(false);
+
+    // Modo respuesta: la columna de contexto se puede ocultar (se recuerda entre tickets).
+    const [mostrarContexto, setMostrarContexto] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem("ticket-respuesta-contexto") !== "0";
+        } catch {
+            return true;
+        }
+    });
+
+    const alternarContexto = () =>
+        setMostrarContexto((prev) => {
+            try {
+                localStorage.setItem("ticket-respuesta-contexto", prev ? "0" : "1");
+            } catch {
+                // sin almacenamiento
+            }
+            return !prev;
+        });
+
+    // Borrador: saludo inicial (no se guarda si no se cambió) y ticket ya inicializado.
+    const saludoInicialRef = useRef("");
+    const borradorTicketRef = useRef<number | null>(null);
 
     const [permissionModal, setPermissionModal] = useState<{
         open: boolean;
@@ -705,16 +778,22 @@ export default function TicketDetailPage() {
 
                 setCcEmails(nextCc);
 
-                setReplyText(
-                    `Estimado(a) ${ticket.requester?.nombre ?? ""},
+                const saludo = `Estimado(a) ${ticket.requester?.nombre ?? ""},
 
 Gracias por contactarnos.
 
 Quedamos atentos a su respuesta.
 
 Saludos cordiales,
-Soporte Técnico`
-                );
+Soporte Técnico`;
+
+                saludoInicialRef.current = saludo;
+
+                const borrador = leerBorrador(Number(ticket.id));
+                setReplyText(borrador?.respuesta || saludo);
+                setInternalNoteText(borrador?.nota ?? "");
+
+                borradorTicketRef.current = Number(ticket.id);
             }
 
         } catch {
@@ -889,6 +968,7 @@ Soporte Técnico`
                 setReplyFiles([]);
 
                 message.success("Nota interna guardada");
+                setShowReplyPanel(false);
 
                 await loadTicket();
                 return;
@@ -898,6 +978,7 @@ Soporte Técnico`
             setReplyFiles([]);
 
             message.success("Respuesta enviada");
+            setShowReplyPanel(false);
 
             /*
              * El backend cancela el recordatorio automático
@@ -951,6 +1032,33 @@ Soporte Técnico`
         );
     }, [ticketDetalle?.messages]);
 
+    // Guarda el borrador del ticket mientras se escribe (no guarda el saludo sin cambios).
+    useEffect(() => {
+        const ticketId = ticketDetalle?.id;
+        if (!ticketId || borradorTicketRef.current !== ticketId) return;
+
+        const timer = window.setTimeout(() => {
+            const respuesta =
+                replyText.trim() && replyText !== saludoInicialRef.current ? replyText : "";
+            guardarBorrador(ticketId, respuesta, internalNoteText);
+        }, 400);
+
+        return () => window.clearTimeout(timer);
+    }, [replyText, internalNoteText, ticketDetalle?.id]);
+
+    // Esc cierra el modo respuesta (salvo que haya un popup de antd abierto).
+    useEffect(() => {
+        if (!showReplyPanel) return;
+
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Escape" || hayPopupAbierto()) return;
+            setShowReplyPanel(false);
+        };
+
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [showReplyPanel]);
+
     useEffect(() => {
         if (isCliente) return;
 
@@ -958,6 +1066,9 @@ Soporte Técnico`
     }, [isCliente]);
 
     useEffect(() => {
+        // Primero se suelta el ticket anterior para que el autoguardado no borre su borrador.
+        borradorTicketRef.current = null;
+        setShowReplyPanel(false);
         setReplyText("");
         setInternalNoteText("");
         setReplyFiles([]);
@@ -1024,6 +1135,50 @@ Soporte Técnico`
                 ticketDetalle?.sla?.resolution,
                 now
             );
+
+    // Cuerpo de un mensaje (correo + adjuntos) para la columna de contexto del modo respuesta.
+    const renderCuerpoContexto = (m: TicketMessage) => {
+        const adjuntos = (m.attachments ?? []).filter((a) => !a.isInline);
+
+        return (
+            <>
+                {m.bodyHtml ? (
+                    <AutoResizeIframe
+                        srcDoc={buildEmailHtml(
+                            DOMPurify.sanitize(resolveInlineImages(m.bodyHtml, m.attachments), {
+                                ADD_ATTR: ["target", "src", "style", "width", "height"],
+                                ADD_TAGS: ["img", "table", "tbody", "tr", "td"],
+                                FORCE_BODY: true,
+                            })
+                        )}
+                    />
+                ) : (
+                    <div
+                        className="prose prose-sm max-w-none text-[13px] leading-6 text-gray-700"
+                        dangerouslySetInnerHTML={{
+                            __html: DOMPurify.sanitize(formatEmailBody(m.bodyText)),
+                        }}
+                    />
+                )}
+
+                {adjuntos.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                        {adjuntos.map((att) => (
+                            <button
+                                key={att.id}
+                                type="button"
+                                onClick={() => descargarAdjunto(att)}
+                                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700 hover:bg-gray-200"
+                            >
+                                <PaperClipOutlined />
+                                {att.filename}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </>
+        );
+    };
 
     const lastActivityBy = lastMessage?.isInternal
         ? "internal"
@@ -1321,250 +1476,293 @@ Soporte Técnico`
                                         </div>
 
                                         <Button
-                                            size="small"
-                                            onClick={() => setShowReplyPanel((prev) => !prev)}
+                                            type="primary"
+                                            icon={<SendOutlined />}
+                                            onClick={() => setShowReplyPanel(true)}
                                         >
-                                            {showReplyPanel ? "Ocultar" : "Mostrar"}
+                                            Responder / nota interna
                                         </Button>
                                     </div>
 
                                     {showReplyPanel && (
-                                        <div className="px-6 pb-4 h-[min(720px,65vh)] min-h-[420px] overflow-hidden">
-                                            <Tabs
-                                                className="h-full"
-                                                items={[
-                                                    {
-                                                        key: "reply",
-                                                        label: (
-                                                            <span className="flex items-center gap-1">
-                                                                <SendOutlined /> Responder al cliente
-                                                            </span>
-                                                        ),
-                                                        children: (
-                                                            <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
-                                                                {replyError && (
-                                                                    <Alert
-                                                                        type="error"
-                                                                        showIcon
-                                                                        closable
-                                                                        message="No se pudo enviar la respuesta"
-                                                                        description={replyError}
-                                                                        onClose={() => setReplyError(null)}
-                                                                    />
-                                                                )}
-                                                                <div className="shrink-0">
-                                                                    <div className="mb-1">
-                                                                        <span className="text-xs text-gray-500">
-                                                                            Para:
+                                        <div
+                                            className="fixed inset-0 z-[950] flex flex-col bg-gray-100"
+                                            role="dialog"
+                                            aria-modal="true"
+                                            aria-label={`Responder ticket #${ticketDetalle.id}`}
+                                        >
+                                            <div className="shrink-0 flex items-center gap-3 border-b border-gray-200 bg-white px-5 py-3 shadow-sm">
+                                                <Button
+                                                    icon={mostrarContexto ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+                                                    onClick={alternarContexto}
+                                                >
+                                                    {mostrarContexto ? "Ocultar contexto" : "Mostrar contexto"}
+                                                </Button>
+
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="text-xs text-gray-400">
+                                                        <span className="font-mono">#{ticketDetalle.id}</span> · Modo respuesta
+                                                    </div>
+                                                    <div className="truncate text-sm font-semibold text-gray-900">
+                                                        {ticketDetalle.subject}
+                                                    </div>
+                                                </div>
+
+                                                <Tag color={statusColor(ticketDetalle.status)} className="m-0">
+                                                    {TICKET_STATUS_LABEL[ticketDetalle.status]}
+                                                </Tag>
+
+                                                <Button icon={<CloseOutlined />} onClick={() => setShowReplyPanel(false)}>
+                                                    Cerrar (Esc)
+                                                </Button>
+                                            </div>
+
+                                            <div className="flex-1 min-h-0 flex">
+                                                {mostrarContexto && (
+                                                    <aside className="w-[42%] min-w-[320px] max-w-[680px] min-h-0 overflow-y-auto border-r border-gray-200 bg-gray-50 p-5">
+                                                        <RespuestaContextoPanel
+                                                            aiSummary={ticketDetalle.aiSummary}
+                                                            aiSummaryDetalle={ticketDetalle.aiSummaryDetalle}
+                                                            mensajes={ticketDetalle.messages ?? []}
+                                                            renderCuerpo={renderCuerpoContexto}
+                                                            autor={(m) => getMessageAuthor(m, ticketDetalle)}
+                                                            formatFecha={(fecha) => formatDateTime(fecha)}
+                                                        />
+                                                    </aside>
+                                                )}
+
+                                                <div className="flex-1 min-w-0 min-h-0 overflow-hidden bg-white px-6 pt-2 pb-4">
+                                                    <div className="h-full max-w-[1400px]">
+                                                        <Tabs
+                                                            className="h-full [&_.ant-tabs-content-holder]:min-h-0 [&_.ant-tabs-content]:h-full [&_.ant-tabs-tabpane]:h-full"
+                                                            items={[
+                                                                {
+                                                                    key: "reply",
+                                                                    label: (
+                                                                        <span className="flex items-center gap-1">
+                                                                            <SendOutlined /> Responder al cliente
                                                                         </span>
-                                                                    </div>
+                                                                    ),
+                                                                    children: (
+                                                                        <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+                                                                            {replyError && (
+                                                                                <Alert
+                                                                                    type="error"
+                                                                                    showIcon
+                                                                                    closable
+                                                                                    message="No se pudo enviar la respuesta"
+                                                                                    description={replyError}
+                                                                                    onClose={() => setReplyError(null)}
+                                                                                />
+                                                                            )}
+                                                                            <div className="shrink-0">
+                                                                                <div className="mb-1">
+                                                                                    <span className="text-xs text-gray-500">
+                                                                                        Para:
+                                                                                    </span>
+                                                                                </div>
 
-                                                                    <Select
-                                                                        mode="tags"
-                                                                        showSearch
-                                                                        placeholder="Agregar destinatarios"
-                                                                        value={toEmails}
-                                                                        onChange={setToEmails}
-                                                                        onSearch={debouncedSearchContactos}
-                                                                        loading={loadingContactos}
-                                                                        options={contactos.map((c) => ({
-                                                                            label: `${c.nombre} (${c.email})`,
-                                                                            value: c.email,
-                                                                        }))}
-                                                                        style={{ width: "100%" }}
-                                                                    />
+                                                                                <Select
+                                                                                    mode="tags"
+                                                                                    showSearch
+                                                                                    placeholder="Agregar destinatarios"
+                                                                                    value={toEmails}
+                                                                                    onChange={setToEmails}
+                                                                                    onSearch={debouncedSearchContactos}
+                                                                                    loading={loadingContactos}
+                                                                                    options={contactos.map((c) => ({
+                                                                                        label: `${c.nombre} (${c.email})`,
+                                                                                        value: c.email,
+                                                                                    }))}
+                                                                                    style={{ width: "100%" }}
+                                                                                />
 
-                                                                    <div className="mt-3">
-                                                                        <div className="mb-1">
-                                                                            <span className="text-xs text-gray-500">
-                                                                                CC:
-                                                                            </span>
+                                                                                <div className="mt-3">
+                                                                                    <div className="mb-1">
+                                                                                        <span className="text-xs text-gray-500">
+                                                                                            CC:
+                                                                                        </span>
+                                                                                    </div>
+
+                                                                                    <Select
+                                                                                        mode="tags"
+                                                                                        showSearch
+                                                                                        placeholder="Agregar destinatarios en copia"
+                                                                                        value={ccEmails}
+                                                                                        onChange={setCcEmails}
+                                                                                        onSearch={debouncedSearchContactos}
+                                                                                        loading={loadingContactos}
+                                                                                        options={contactos.map((c) => ({
+                                                                                            label: `${c.nombre} (${c.email})`,
+                                                                                            value: c.email,
+                                                                                        }))}
+                                                                                        style={{ width: "100%" }}
+                                                                                    />
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <div className="flex min-h-0 flex-1 flex-col">
+                                                                                {!isCliente && (
+                                                                                    <RedaccionIaBoton
+                                                                                        ticketId={ticketDetalle.id}
+                                                                                        texto={replyText}
+                                                                                        onTexto={setReplyText}
+                                                                                    />
+                                                                                )}
+
+                                                                                <div className="relative min-h-[200px] flex-1">
+                                                                                    <Input.TextArea
+                                                                                        value={replyText}
+                                                                                        onChange={(e) => setReplyText(e.target.value)}
+                                                                                        placeholder="Escribe tu respuesta al cliente..."
+                                                                                        autoSize={false}
+                                                                                        spellCheck={true}
+                                                                                        lang="es-CL"
+                                                                                        className="ticket-resizable-textarea"
+                                                                                        style={{
+                                                                                            height: "100%",
+                                                                                            minHeight: "200px",
+                                                                                            resize: "none",
+                                                                                            paddingBottom: "12px",
+                                                                                        }}
+                                                                                    />
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <div className="shrink-0 border-t border-gray-200 bg-gray-50 pt-3 flex items-center gap-2 flex-wrap">
+                                                                                <input
+                                                                                    ref={replyFileInputRef}
+                                                                                    type="file"
+                                                                                    multiple
+                                                                                    hidden
+                                                                                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.txt,.zip,.mp4"
+                                                                                    onChange={(e) => {
+                                                                                        handleAddReplyFiles(
+                                                                                            e.target.files
+                                                                                        );
+
+                                                                                        e.target.value =
+                                                                                            "";
+                                                                                    }}
+                                                                                />
+
+                                                                                <Button
+                                                                                    icon={<PaperClipOutlined />}
+                                                                                    size="small"
+                                                                                    onClick={() => replyFileInputRef.current?.click()}
+                                                                                >
+                                                                                    Adjuntar
+                                                                                </Button>
+
+                                                                                {replyFiles.map((file, i) => (
+                                                                                    <Tag
+                                                                                        key={i}
+                                                                                        closable
+                                                                                        onClose={() =>
+                                                                                            setReplyFiles(replyFiles.filter((_, idx) => idx !== i))
+                                                                                        }
+                                                                                    >
+                                                                                        {file.name}
+                                                                                    </Tag>
+                                                                                ))}
+
+                                                                                {ticketDetalle.status !== "CLOSED" && (
+                                                                                    <Button onClick={() => updateTicket({ status: "CLOSED" })}>
+                                                                                        Cerrar ticket
+                                                                                    </Button>
+                                                                                )}
+
+                                                                                <Button
+                                                                                    type="primary"
+                                                                                    loading={sendingReply}
+                                                                                    onClick={() => responderTicket(false)}
+                                                                                    icon={<SendOutlined />}
+                                                                                    className="ml-auto"
+                                                                                >
+                                                                                    Enviar respuesta
+                                                                                </Button>
+                                                                            </div>
                                                                         </div>
+                                                                    ),
+                                                                },
+                                                                {
+                                                                    key: "internal",
+                                                                    label: (
+                                                                        <span className="flex items-center gap-1">
+                                                                            <EditOutlined /> Nota interna
+                                                                        </span>
+                                                                    ),
+                                                                    children: (
+                                                                        <div className="flex h-full min-h-0 flex-col gap-3">
+                                                                            <div className="flex min-h-0 flex-1 flex-col">
+                                                                                <Input.TextArea
+                                                                                    value={internalNoteText}
+                                                                                    onChange={(e) => setInternalNoteText(e.target.value)}
+                                                                                    placeholder="Escribe una nota interna (no visible para el cliente)..."
+                                                                                    autoSize={false}
+                                                                                    spellCheck={true}
+                                                                                    lang="es-CL"
+                                                                                    style={{
+                                                                                        height: "100%",
+                                                                                        minHeight: "200px",
+                                                                                        resize: "none",
+                                                                                        background: "#fffbeb", // fondo amarillo suave para distinguirla
+                                                                                    }}
+                                                                                />
+                                                                            </div>
 
-                                                                        <Select
-                                                                            mode="tags"
-                                                                            showSearch
-                                                                            placeholder="Agregar destinatarios en copia"
-                                                                            value={ccEmails}
-                                                                            onChange={setCcEmails}
-                                                                            onSearch={debouncedSearchContactos}
-                                                                            loading={loadingContactos}
-                                                                            options={contactos.map((c) => ({
-                                                                                label: `${c.nombre} (${c.email})`,
-                                                                                value: c.email,
-                                                                            }))}
-                                                                            style={{ width: "100%" }}
-                                                                        />
-                                                                    </div>
-                                                                </div>
+                                                                            <div className="shrink-0 border-t border-gray-200 bg-gray-50 pt-3 flex items-center gap-2 flex-wrap">
+                                                                                <input
+                                                                                    ref={replyFileInputRef}
+                                                                                    type="file"
+                                                                                    multiple
+                                                                                    hidden
+                                                                                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.txt"
+                                                                                    onChange={(e) => {
+                                                                                        handleAddReplyFiles(e.target.files);
+                                                                                        e.target.value = "";
+                                                                                    }}
+                                                                                />
 
-                                                                <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-                                                                    {!isCliente && (
-                                                                        <RedaccionIaBoton
-                                                                            ticketId={ticketDetalle.id}
-                                                                            texto={replyText}
-                                                                            onTexto={setReplyText}
-                                                                        />
-                                                                    )}
+                                                                                <Button
+                                                                                    icon={<PaperClipOutlined />}
+                                                                                    size="small"
+                                                                                    onClick={() => replyFileInputRef.current?.click()}
+                                                                                >
+                                                                                    Adjuntar
+                                                                                </Button>
 
-                                                                    <div className="relative">
-                                                                        <Input.TextArea
-                                                                            value={replyText}
-                                                                            onChange={(e) => setReplyText(e.target.value)}
-                                                                            placeholder="Escribe tu respuesta al cliente..."
-                                                                            autoSize={false}
-                                                                            spellCheck={true}
-                                                                            lang="es-CL"
-                                                                            className="ticket-resizable-textarea"
-                                                                            style={{
-                                                                                minHeight: "150px",
-                                                                                maxHeight: "420px",
-                                                                                resize: "vertical",
-                                                                                paddingBottom: "32px",
-                                                                            }}
-                                                                        />
+                                                                                {replyFiles.map((file, i) => (
+                                                                                    <Tag
+                                                                                        key={i}
+                                                                                        closable
+                                                                                        onClose={() =>
+                                                                                            setReplyFiles(replyFiles.filter((_, idx) => idx !== i))
+                                                                                        }
+                                                                                    >
+                                                                                        {file.name}
+                                                                                    </Tag>
+                                                                                ))}
 
-                                                                        <div className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-600 shadow-sm">
-                                                                            <ArrowsAltOutlined className="text-xm" />
+                                                                                <Button
+                                                                                    type="primary"
+                                                                                    loading={sendingReply}
+                                                                                    onClick={() => responderTicket(true)}  // ← true = interna
+                                                                                    icon={<EyeInvisibleOutlined />}
+                                                                                    className="ml-auto"
+                                                                                    style={{ background: "#d97706" }} // color ámbar para distinguirla
+                                                                                >
+                                                                                    Guardar nota
+                                                                                </Button>
+                                                                            </div>
                                                                         </div>
-                                                                    </div>
-
-                                                                    <div className="mt-1 text-[11px] text-gray-400">
-                                                                        Puedes arrastrar la esquina inferior derecha para ampliar o reducir el área de respuesta.
-                                                                    </div>
-                                                                </div>
-
-                                                                <div className="shrink-0 border-t border-gray-200 bg-gray-50 pt-3 flex items-center gap-2 flex-wrap">
-                                                                    <input
-                                                                        ref={replyFileInputRef}
-                                                                        type="file"
-                                                                        multiple
-                                                                        hidden
-                                                                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.txt,.zip,.mp4"
-                                                                        onChange={(e) => {
-                                                                            handleAddReplyFiles(
-                                                                                e.target.files
-                                                                            );
-
-                                                                            e.target.value =
-                                                                                "";
-                                                                        }}
-                                                                    />
-
-                                                                    <Button
-                                                                        icon={<PaperClipOutlined />}
-                                                                        size="small"
-                                                                        onClick={() => replyFileInputRef.current?.click()}
-                                                                    >
-                                                                        Adjuntar
-                                                                    </Button>
-
-                                                                    {replyFiles.map((file, i) => (
-                                                                        <Tag
-                                                                            key={i}
-                                                                            closable
-                                                                            onClose={() =>
-                                                                                setReplyFiles(replyFiles.filter((_, idx) => idx !== i))
-                                                                            }
-                                                                        >
-                                                                            {file.name}
-                                                                        </Tag>
-                                                                    ))}
-
-                                                                    {ticketDetalle.status !== "CLOSED" && (
-                                                                        <Button onClick={() => updateTicket({ status: "CLOSED" })}>
-                                                                            Cerrar ticket
-                                                                        </Button>
-                                                                    )}
-
-                                                                    <Button
-                                                                        type="primary"
-                                                                        loading={sendingReply}
-                                                                        onClick={() => responderTicket(false)}
-                                                                        icon={<SendOutlined />}
-                                                                        className="ml-auto"
-                                                                    >
-                                                                        Enviar respuesta
-                                                                    </Button>
-                                                                </div>
-                                                            </div>
-                                                        ),
-                                                    },
-                                                    {
-                                                        key: "internal",
-                                                        label: (
-                                                            <span className="flex items-center gap-1">
-                                                                <EditOutlined /> Nota interna
-                                                            </span>
-                                                        ),
-                                                        children: (
-                                                            <div className="flex h-full min-h-0 flex-col gap-3">
-                                                                <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-                                                                    <Input.TextArea
-                                                                        value={internalNoteText}
-                                                                        onChange={(e) => setInternalNoteText(e.target.value)}
-                                                                        placeholder="Escribe una nota interna (no visible para el cliente)..."
-                                                                        autoSize={false}
-                                                                        spellCheck={true}
-                                                                        lang="es-CL"
-                                                                        style={{
-                                                                            height: "clamp(150px, 40vh, 400px)",
-                                                                            minHeight: "150px",
-                                                                            resize: "vertical",
-                                                                            background: "#fffbeb", // fondo amarillo suave para distinguirla
-                                                                        }}
-                                                                    />
-                                                                </div>
-
-                                                                <div className="shrink-0 border-t border-gray-200 bg-gray-50 pt-3 flex items-center gap-2 flex-wrap">
-                                                                    <input
-                                                                        ref={replyFileInputRef}
-                                                                        type="file"
-                                                                        multiple
-                                                                        hidden
-                                                                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.txt"
-                                                                        onChange={(e) => {
-                                                                            handleAddReplyFiles(e.target.files);
-                                                                            e.target.value = "";
-                                                                        }}
-                                                                    />
-
-                                                                    <Button
-                                                                        icon={<PaperClipOutlined />}
-                                                                        size="small"
-                                                                        onClick={() => replyFileInputRef.current?.click()}
-                                                                    >
-                                                                        Adjuntar
-                                                                    </Button>
-
-                                                                    {replyFiles.map((file, i) => (
-                                                                        <Tag
-                                                                            key={i}
-                                                                            closable
-                                                                            onClose={() =>
-                                                                                setReplyFiles(replyFiles.filter((_, idx) => idx !== i))
-                                                                            }
-                                                                        >
-                                                                            {file.name}
-                                                                        </Tag>
-                                                                    ))}
-
-                                                                    <Button
-                                                                        type="primary"
-                                                                        loading={sendingReply}
-                                                                        onClick={() => responderTicket(true)}  // ← true = interna
-                                                                        icon={<EyeInvisibleOutlined />}
-                                                                        className="ml-auto"
-                                                                        style={{ background: "#d97706" }} // color ámbar para distinguirla
-                                                                    >
-                                                                        Guardar nota
-                                                                    </Button>
-                                                                </div>
-                                                            </div>
-                                                        ),
-                                                    },
-                                                ]}
-                                            />
+                                                                    ),
+                                                                },
+                                                            ]}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     )}
                                 </>
