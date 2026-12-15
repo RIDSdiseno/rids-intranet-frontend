@@ -580,10 +580,11 @@ export function formatearPrecio(
         2
       );
 
+    // En USD siempre con 2 decimales (US$ 34.00), como formatearMontoFinal.
     return `US$ ${valorUSD.toLocaleString(
       "en-US",
       {
-        minimumFractionDigits: 0,
+        minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }
     )}`;

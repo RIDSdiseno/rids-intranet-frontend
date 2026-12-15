@@ -29,6 +29,7 @@ import { message } from "antd";
 import EditServicioModal from "./EditServicio";
 import ArmarCotizacionIaModal from "./ArmarCotizacionIaModal";
 import InputDecimal from "./InputDecimal";
+import { useDolarDelDia, AvisoDolarDelDia } from "./DolarDelDia";
 
 // Props del modal de creación de cotización
 interface CreateCotizacionModalProps {
@@ -101,6 +102,9 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
         agregarAlFunnel,
         setAgregarAlFunnel
     ] = useState(false);
+
+    // Dólar observado del día (Banco Central) para la tasa en USD.
+    const dolarDelDia = useDolarDelDia(show);
 
     if (!show) return null;
 
@@ -1048,7 +1052,9 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                                     setFormData({
                                                         ...formData,
                                                         moneda: e.target.value as MonedaCotizacion,
-                                                        tasaCambio: e.target.value === "USD" ? (formData.tasaCambio || 950) : 1
+                                                        tasaCambio: e.target.value === "USD"
+                                                            ? (dolarDelDia?.valor || (formData.tasaCambio > 1 ? formData.tasaCambio : 950))
+                                                            : 1
                                                     })
                                                 }
                                                 className="w-full border border-cyan-200 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-cyan-400"
@@ -1079,6 +1085,12 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                                     <p className="text-xs text-blue-600 mt-1">
                                                         <strong>Equivalencia:</strong> 1 USD = {formData.tasaCambio.toLocaleString("es-CL")} CLP
                                                     </p>
+                                                    <AvisoDolarDelDia
+                                                        dolar={dolarDelDia}
+                                                        tasaActual={formData.tasaCambio}
+                                                        onUsar={(valor) => setFormData({ ...formData, tasaCambio: valor })}
+                                                        className="mt-1"
+                                                    />
                                                 </div>
                                             )}
                                         </div>
@@ -1624,8 +1636,9 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                                 </span>
 
                                                 <span className="font-semibold text-slate-700 tabular-nums">
+                                                    {/* `total` ya está en CLP: no se multiplica por la tasa */}
                                                     {formatearMontoFinal(
-                                                        total * tasaCambio,
+                                                        total,
                                                         "CLP",
                                                         1
                                                     )}

@@ -20,6 +20,12 @@ export type FinanzasResumen = {
 
     montoCompras: number;
     totalDocumentosCompras: number;
+
+    // IVA estimado desde el RCV
+    ivaDebito: number;
+    ivaCredito: number;
+    ivaAPagar: number;
+    ivaRemanente: number;
 };
 
 export type FinanzasMes = {
@@ -44,6 +50,14 @@ export type FinanzasMes = {
     comprasBruto: number;
     comprasNeto: number;
     documentosCompras: number;
+
+    // IVA estimado desde el RCV (remanente arrastrado dentro del año)
+    ivaDebito: number;
+    ivaCredito: number;
+    ivaNoRecuperable: number;
+    ivaRemanenteAnterior: number;
+    ivaAPagar: number;
+    ivaRemanente: number;
 };
 
 export type FinanzasDashboardData = {

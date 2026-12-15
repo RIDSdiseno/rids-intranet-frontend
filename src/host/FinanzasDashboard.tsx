@@ -11,6 +11,7 @@ import {
     CheckCircle2,
     Clock3,
     DollarSign,
+    Receipt,
     RefreshCw,
     ShoppingCart,
     TriangleAlert,
@@ -27,6 +28,7 @@ import {
 import FinanzasKpiCard from "../components/modals-facturasBaseapi/finanzas/FinanzasKpiCard";
 import FinanzasChart from "../components/modals-facturasBaseapi/finanzas/FinanzasChart";
 import FinanzasCxcPanel from "../components/modals-facturasBaseapi/finanzas/FinanzasCxcPanel";
+import IvaMensualPanel from "../components/modals-facturasBaseapi/finanzas/IvaMensualPanel";
 
 import type {
     EmpresaFinanzas,
@@ -586,7 +588,7 @@ const FinanzasDashboard:
 
                     {/* KPIs */}
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
 
                         <FinanzasKpiCard
                             label="Facturado"
@@ -635,6 +637,27 @@ const FinanzasDashboard:
                             }
                             tone="cyan"
                         />
+
+                        {/* IVA a pagar estimado (débito − crédito, con remanente arrastrado en el año) */}
+                        {(() => {
+                            const debito = mesSeleccionado ? mesSeleccionado.ivaDebito : resumen?.ivaDebito ?? 0;
+                            const credito = mesSeleccionado ? mesSeleccionado.ivaCredito : resumen?.ivaCredito ?? 0;
+                            const aPagar = mesSeleccionado ? mesSeleccionado.ivaAPagar : resumen?.ivaAPagar ?? 0;
+                            const remanente = mesSeleccionado ? mesSeleccionado.ivaRemanente : resumen?.ivaRemanente ?? 0;
+
+                            return (
+                                <FinanzasKpiCard
+                                    label="IVA a pagar (estimado)"
+                                    value={formatCLP(aPagar)}
+                                    helper={
+                                        `Débito ${formatCLP(debito)} · Crédito ${formatCLP(credito)}` +
+                                        (remanente > 0 ? ` · Remanente ${formatCLP(remanente)}` : "")
+                                    }
+                                    icon={<Receipt size={20} />}
+                                    tone="amber"
+                                />
+                            );
+                        })()}
 
                     </div>
 
@@ -824,6 +847,20 @@ const FinanzasDashboard:
 
                         </div>
                     </div>
+
+                    {/* IVA MENSUAL */}
+
+                    <IvaMensualPanel
+                        empresa={empresa}
+                        meses={data?.meses ?? []}
+                        mesesConVentas={data?.mesesConCache ?? []}
+                        mesesConCompras={data?.mesesConCompras ?? []}
+                        ano={ano}
+                        selectedMonth={selectedMonth}
+                        onMonthSelect={(month) =>
+                            setSelectedMonth((current) => (current === month ? null : month))
+                        }
+                    />
                 </div>
             </div>
         );

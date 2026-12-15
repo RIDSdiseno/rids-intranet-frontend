@@ -14,29 +14,9 @@ import { calcularPrecioTotal, calcularPorcGanancia } from "./utils";
 import type { ProductoForm } from "./types";
 import { useApi } from "./UseApi";
 import InputDecimal from "./InputDecimal";
+import { useMonedaPrecios, FilaMonedaPrecios, formatearCLP } from "./MonedaPrecios";
 
 const MAX_DESCRIPCION_PRODUCTO = 150;
-
-// Última tasa USD → CLP usada al crear un producto con costo en dólares (sugerencia para el siguiente).
-const CLAVE_ULTIMA_TASA_USD = "producto-ultima-tasa-usd";
-
-const formatearNumeroCLPInput = (valor: number | string | null | undefined) => {
-    const numero = Number(valor) || 0;
-
-    if (numero <= 0) {
-        return "";
-    }
-
-    return Math.round(numero).toLocaleString("es-CL");
-};
-
-const parsearNumeroCLPInput = (valor: string) => {
-    const limpio = valor
-        .replace(/\./g, "")
-        .replace(/[^\d]/g, "");
-
-    return Number(limpio) || 0;
-};
 
 interface NewProductoModalProps {
     show: boolean;
@@ -62,18 +42,8 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [conIVA, setConIVA] = useState(false);
 
-    // Costo en dólares: se convierte a CLP con la tasa que escribe el usuario.
-    // En la base se sigue guardando en CLP (sin cambios de esquema).
-    const [monedaCosto, setMonedaCosto] = useState<"CLP" | "USD">("CLP");
-    const [costoUSD, setCostoUSD] = useState<number | null>(null);
-    const [tasaUSD, setTasaUSD] = useState<number | null>(() => {
-        try {
-            const v = Number(localStorage.getItem(CLAVE_ULTIMA_TASA_USD));
-            return Number.isFinite(v) && v >= 1 ? v : null;
-        } catch {
-            return null;
-        }
-    });
+    // Precios en CLP o en USD con tasa (costo y venta). Se guarda siempre en CLP.
+    const precios = useMonedaPrecios();
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -152,13 +122,7 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
             const nuevoProducto = nuevoProductoResp.data;
 
             // Recordar la tasa usada para sugerirla en el próximo producto en dólares.
-            if (monedaCosto === "USD" && tasaUSD && tasaUSD >= 1) {
-                try {
-                    localStorage.setItem(CLAVE_ULTIMA_TASA_USD, String(tasaUSD));
-                } catch {
-                    // sin almacenamiento: no pasa nada
-                }
-            }
+            precios.recordarTasa();
 
             let imagenUrl = nuevoProducto.imagen;
             let publicId = nuevoProducto.publicId;
@@ -253,28 +217,17 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
         );
     };
 
-    // Costo USD × tasa → costo CLP (2 decimales). Sin costo o sin tasa válida, el costo queda en 0.
-    const actualizarCostoUSD = (usd: number | null, tasa: number | null) => {
-        const tasaValida = tasa !== null && tasa >= 1 ? tasa : null;
-        setCostoUSD(usd);
-        setTasaUSD(tasa);
-        handlePrecioChange(
-            usd && tasaValida ? Math.round(usd * tasaValida * 100) / 100 : 0
+    // Cambio de tasa en USD: se mantienen los dólares y se recalculan costo y venta en CLP
+    // (ambos escalan por igual, así que el margen no cambia).
+    const handleTasaChange = (tasa: number | null) => {
+        const nuevos = precios.cambiarTasa(
+            tasa,
+            Number(formData.precio) || 0,
+            Number(formData.precioTotal) || 0
         );
-    };
-
-    const cambiarMonedaCosto = (moneda: "CLP" | "USD") => {
-        setMonedaCosto(moneda);
-
-        if (moneda === "USD") {
-            // Si ya había un costo en CLP y hay tasa, se propone su equivalente en USD.
-            const usd =
-                tasaUSD && Number(formData.precio) > 0
-                    ? Math.round((Number(formData.precio) / tasaUSD) * 100) / 100
-                    : null;
-            actualizarCostoUSD(usd, tasaUSD);
-        }
-        // Al volver a CLP se mantiene el costo en pesos ya calculado.
+        if (!nuevos) return;
+        onFormChange("precio", nuevos.precio);
+        onFormChange("precioTotal", nuevos.precioTotal);
     };
 
     const handleConIVAChange = (checked: boolean) => {
@@ -487,58 +440,41 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
                             </span>
                         </Tooltip>
 
+                        <FilaMonedaPrecios
+                            moneda={precios.moneda}
+                            onMoneda={precios.cambiarMoneda}
+                            tasa={precios.tasa}
+                            onTasa={handleTasaChange}
+                        />
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
                             {/* COSTO */}
                             <div className="flex flex-col gap-2">
-                                {/* Moneda del costo: USD se convierte a CLP con la tasa (se guarda en CLP) */}
-                                <div className="flex gap-2">
-                                    <select
-                                        value={monedaCosto}
-                                        onChange={(e) => cambiarMonedaCosto(e.target.value as "CLP" | "USD")}
-                                        className="border rounded-xl px-2 py-2 text-sm bg-white"
-                                        title="Moneda del costo"
-                                    >
-                                        <option value="CLP">CLP</option>
-                                        <option value="USD">USD</option>
-                                    </select>
+                                {/* Costo: en USD se escribe en dólares y se guarda usd × tasa en CLP */}
+                                {precios.enUSD ? (
+                                    <InputDecimal
+                                        key="costo-usd"
+                                        value={precios.aUSD(formData.precio)}
+                                        onChange={(usd) => handlePrecioChange(precios.aCLP(usd))}
+                                        placeholder="Costo USD (ej. 45,50)"
+                                        className={`border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                                    />
+                                ) : (
+                                    <InputDecimal
+                                        key="costo-clp"
+                                        value={formData.precio}
+                                        onChange={(valor) => handlePrecioChange(valor ?? 0)}
+                                        placeholder="Costo (ej. 18.500,50)"
+                                        disabled={precios.moneda === "USD"}
+                                        className={`border rounded-xl px-3 py-2 disabled:bg-gray-100 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                                    />
+                                )}
 
-                                    {monedaCosto === "CLP" ? (
-                                        <InputDecimal
-                                            value={formData.precio}
-                                            onChange={(valor) => handlePrecioChange(valor ?? 0)}
-                                            placeholder="Costo (ej. 18.500,50)"
-                                            className={`flex-1 min-w-0 border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
-                                        />
-                                    ) : (
-                                        <InputDecimal
-                                            value={costoUSD}
-                                            onChange={(usd) => actualizarCostoUSD(usd, tasaUSD)}
-                                            placeholder="Costo USD (ej. 45,50)"
-                                            className={`flex-1 min-w-0 border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
-                                        />
-                                    )}
-                                </div>
-
-                                {monedaCosto === "USD" && (
-                                    <>
-                                        <div className="flex items-center gap-2 text-sm text-slate-600">
-                                            <span className="shrink-0">1 USD =</span>
-                                            <InputDecimal
-                                                value={tasaUSD}
-                                                miles={false}
-                                                onChange={(tasa) => actualizarCostoUSD(costoUSD, tasa)}
-                                                placeholder="Ej: 950,25"
-                                                className="w-28 border rounded-xl px-3 py-1.5"
-                                            />
-                                            <span>CLP</span>
-                                        </div>
-                                        <div className="text-xs font-semibold text-slate-600">
-                                            {Number(formData.precio) > 0
-                                                ? `→ Costo en CLP: $${Number(formData.precio).toLocaleString("es-CL", { maximumFractionDigits: 2 })} (se guarda en pesos)`
-                                                : "Ingresa el costo en USD y la tasa del dólar."}
-                                        </div>
-                                    </>
+                                {precios.enUSD && (
+                                    <div className="text-xs text-slate-500">
+                                        = ${formatearCLP(formData.precio)} CLP
+                                    </div>
                                 )}
 
                                 <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -557,18 +493,8 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
                                 <div className="text-xs font-semibold text-slate-600">
                                     {conIVA
-                                        ? `Costo sin IVA: $${(
-                                            formData.precio / 1.19
-                                        ).toLocaleString("es-CL", {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 2,
-                                        })}`
-                                        : `Costo neto: $${(
-                                            formData.precio || 0
-                                        ).toLocaleString("es-CL", {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 2,
-                                        })}`
+                                        ? `Costo sin IVA: $${formatearCLP(formData.precio / 1.19)}`
+                                        : `Costo neto: $${formatearCLP(formData.precio)}`
                                     }
                                 </div>
                             </div>
@@ -621,7 +547,7 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
                                     <div className="mt-1 text-emerald-600">
                                         Ganancia: $
-                                        {Math.max(
+                                        {formatearCLP(Math.max(
                                             0,
                                             Number(formData.precioTotal || 0) -
                                             (
@@ -629,10 +555,7 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
                                                     ? Number(formData.precio || 0) / 1.19
                                                     : Number(formData.precio || 0)
                                             )
-                                        ).toLocaleString("es-CL", {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 2,
-                                        })}
+                                        ))}
                                     </div>
                                 </div>
                             </div>
@@ -640,43 +563,36 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
                             {/* PRECIO DE VENTA */}
                             <div className="flex flex-col gap-2">
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={formatearNumeroCLPInput(
-                                        formData.precioTotal
-                                    )}
-                                    onChange={(e) => {
-                                        const value =
-                                            parsearNumeroCLPInput(
-                                                e.target.value
-                                            );
+                                {/* Venta: acepta decimales; en USD se escribe en dólares */}
+                                {precios.enUSD ? (
+                                    <InputDecimal
+                                        key="venta-usd"
+                                        value={precios.aUSD(formData.precioTotal)}
+                                        onChange={(usd) => handlePrecioTotalChange(precios.aCLP(usd))}
+                                        placeholder="Precio venta USD"
+                                        className="border rounded-xl px-3 py-2 font-semibold text-emerald-700"
+                                    />
+                                ) : (
+                                    <InputDecimal
+                                        key="venta-clp"
+                                        value={formData.precioTotal}
+                                        onChange={(valor) => handlePrecioTotalChange(valor ?? 0)}
+                                        placeholder="Precio venta"
+                                        disabled={precios.moneda === "USD"}
+                                        className="border rounded-xl px-3 py-2 font-semibold text-emerald-700 disabled:bg-gray-100"
+                                    />
+                                )}
 
-                                        handlePrecioTotalChange(
-                                            value
-                                        );
-                                    }}
-                                    placeholder="Precio venta"
-                                    className="
-                border
-                rounded-xl
-                px-3
-                py-2
-                font-semibold
-                text-emerald-700
-            "
-                                />
+                                {precios.enUSD && (
+                                    <div className="text-xs text-slate-500">
+                                        = ${formatearCLP(formData.precioTotal)} CLP
+                                    </div>
+                                )}
 
                                 <div className="text-xs font-semibold text-slate-600">
                                     Precio final:{" "}
                                     <span className="text-emerald-700">
-                                        $
-                                        {Number(
-                                            formData.precioTotal || 0
-                                        ).toLocaleString("es-CL", {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 2,
-                                        })}
+                                        ${formatearCLP(formData.precioTotal)}
                                     </span>
                                 </div>
                             </div>

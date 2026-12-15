@@ -33,6 +33,7 @@ import { useApi } from "./UseApi"; // ajusta la ruta si es necesario
 import { formatearPrecio, calcularTotales, calcularValoresItem, estadoConfig, redondearDecimal, normalizarCLP, formatearMontoFinal, itemEnSeccion, ordenarSecciones } from "./utils";
 import EditServicioModal from "./EditServicio";
 import InputDecimal from "./InputDecimal";
+import { useDolarDelDia, AvisoDolarDelDia } from "./DolarDelDia";
 import SeccionesCotizacionPanel from "./SeccionesCotizacionPanel";
 
 interface EditCotizacionModalProps {
@@ -97,6 +98,9 @@ const EditCotizacionModal: React.FC<EditCotizacionModalProps> = ({
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const { fetchApi: apiFetch } = useApi();
+
+    // Dólar observado del día: al editar NO cambia la tasa guardada; solo se ofrece «Usar».
+    const dolarDelDia = useDolarDelDia(show);
 
     // Sincronizar estado local de ítems con la cotización cada vez que se abra el modal o cambie la cotización
     useEffect(() => {
@@ -960,6 +964,17 @@ max-w-[1800px]
                                                             CLP
                                                         </div>
                                                     </div>
+                                                    <AvisoDolarDelDia
+                                                        dolar={dolarDelDia}
+                                                        tasaActual={cotizacion.tasaCambio}
+                                                        onUsar={(valor) =>
+                                                            onUpdateCotizacion({
+                                                                ...cotizacion,
+                                                                tasaCambio: valor,
+                                                            })
+                                                        }
+                                                        className="mt-2"
+                                                    />
                                                 </div>
                                             )}
                                         </div>
@@ -1832,6 +1847,23 @@ max-w-[1800px]
                                             )}
                                         </div>
                                     </div>
+
+                                    {/* EQUIVALENTE CLP (`total` ya está en CLP: no se multiplica por la tasa) */}
+                                    {moneda === "USD" && (
+                                        <div className="mt-4 pt-4 border-t border-slate-200 flex justify-between text-sm">
+                                            <span className="text-slate-500">
+                                                Equivalente en CLP
+                                            </span>
+
+                                            <span className="font-semibold text-slate-700 tabular-nums">
+                                                {formatearMontoFinal(
+                                                    total,
+                                                    "CLP",
+                                                    1
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
 
                                 </div>
 
