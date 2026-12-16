@@ -1241,6 +1241,13 @@ const CreateCotizacionModal: React.FC<CreateCotizacionModalProps> = ({
                                     <ArmarCotizacionIaModal
                                         seccionId={seccionActiva.id}
                                         onAgregar={(nuevos) => setItems((prev) => [...prev, ...nuevos])}
+                                        entidades={entidades}
+                                        tasaSugerida={dolarDelDia?.valor ?? null}
+                                        onAplicarDatos={(datos) => {
+                                            // Si se elige el cliente, se muestran todos los orígenes para que aparezca en el selector.
+                                            if (datos.entidadId) setFiltroOrigen("TODOS");
+                                            setFormData({ ...formData, ...datos });
+                                        }}
                                     />
 
                                 </div>

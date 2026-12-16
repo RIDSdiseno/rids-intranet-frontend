@@ -78,6 +78,8 @@ import SelectEquipoModal from "../components/modals-cotizaciones/SelectEquipo";
 
 import { useAuth } from "../components/hooks/useAuth"
 import CotizacionesMasivasManager from "../components/modals-cotizaciones/cotizaciones-masivas/CotizacionesMasivasManager";
+import ArmarCotizacionIaModal from "../components/modals-cotizaciones/ArmarCotizacionIaModal";
+import { useDolarDelDia } from "../components/modals-cotizaciones/DolarDelDia";
 import { normalizarPdfOrigen } from "../components/modals-gestioo/pdfOrigen";
 
 import {
@@ -314,6 +316,9 @@ const Cotizaciones: React.FC = () => {
 
     // === ESTADOS PARA FILTROS ===
     const [filtroOrigen, setFiltroOrigen] = useState("TODOS");
+
+    // Dólar observado del día: tasa propuesta cuando «Armar con IA» detecta USD.
+    const dolarDelDia = useDolarDelDia();
     const [filtrosProductos, setFiltrosProductos] = useState<FiltrosProductos>({
         texto: "",
         codigo: "",
@@ -4163,6 +4168,23 @@ const Cotizaciones: React.FC = () => {
                                             <FileTextOutlined className="text-base" />
                                             Masivas / Plantillas
                                         </button>
+
+                                        {/* La IA arma ítems, cliente y moneda; se abre «Crear cotización» para revisar y guardar */}
+                                        <ArmarCotizacionIaModal
+                                            seccionId={1}
+                                            entidades={entidades}
+                                            tasaSugerida={dolarDelDia?.valor ?? null}
+                                            textoBoton="Armar con IA"
+                                            claseBoton="inline-flex w-full items-center justify-center gap-2 rounded-full border border-indigo-300 bg-white px-5 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 sm:w-auto"
+                                            onCompletar={(nuevos, datos) => {
+                                                // Formulario limpio (sección 1) + lo que propuso la IA.
+                                                resetForm();
+                                                setItems(nuevos);
+                                                setFormData((prev) => ({ ...prev, ...datos }));
+                                                if (datos.entidadId) setFiltroOrigen("TODOS");
+                                                setShowCreateModal(true);
+                                            }}
+                                        />
 
                                         <button
                                             type="button"

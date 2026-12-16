@@ -2,15 +2,35 @@
 // «Armar con IA»: el técnico escribe qué quiere cotizar, la IA propone ítems del catálogo
 // y el técnico revisa la propuesta antes de agregarla a la sección activa.
 // La IA no pone precios: vienen del catálogo, salvo que el técnico los haya escrito.
+// En la vista previa, cada ítem tiene un selector para cambiarlo por otra opción del catálogo
+// (los candidatos de esa línea) o dejarlo como ítem libre.
+// También propone el cliente (buscado por RUT o nombre entre las entidades) y la moneda/tasa;
+// cada dato tiene una casilla y solo se aplican los marcados.
 import { useState } from "react";
-import { Alert, Button, Input, Modal, Tag, Tooltip } from "antd";
+import { Alert, Button, Checkbox, Input, Modal, Select, Tag, Tooltip } from "antd";
 import { LoadingOutlined, RobotOutlined } from "@ant-design/icons";
 
 import { api } from "../../api/api";
 import { ItemTipoGestioo } from "./types";
-import type { CotizacionItemGestioo } from "./types";
+import type { CotizacionItemGestioo, EntidadGestioo, MonedaCotizacion, TipoEntidadGestioo } from "./types";
+import InputDecimal from "./InputDecimal";
 
 const MAX_CHARS = 1500;
+
+type Alternativa = {
+    clave: string;
+    tipo: "PRODUCTO" | "SERVICIO";
+    productoId: number | null;
+    servicioId: number | null;
+    nombre: string;
+    descripcion: string;
+    precio: number;
+    precioCosto: number | null;
+    porcGanancia: number | null;
+    sku: string | null;
+    imagen: string | null;
+    tieneIVA: boolean;
+};
 
 type ItemPropuesto = {
     linea: number;
@@ -31,33 +51,160 @@ type ItemPropuesto = {
     descuentoPorcentaje: number | null;
     pedido: string;
     motivo: string;
+    clave: string | null;
+    alternativas: Alternativa[];
+    /** Rango de precio pedido (CLP); null si no se indicó. */
+    rango?: { min: number | null; max: number | null } | null;
 };
 
 type Propuesta = {
     items: ItemPropuesto[];
     descuentoGeneralPorcentaje: number | null;
     observaciones: string;
+    cliente: string;
+    clienteRut: string | null;
+    moneda: "CLP" | "USD" | null;
+    tasaCambio: number | null;
+};
+
+/** Datos de la cotización que se aplican al formulario (solo los marcados). */
+export type DatosCotizacionIa = {
+    tipoEntidad?: TipoEntidadGestioo;
+    entidadId?: string;
+    moneda?: MonedaCotizacion;
+    tasaCambio?: number;
 };
 
 type Props = {
     /** Sección donde se agregan los ítems. */
     seccionId: number;
-    onAgregar: (items: CotizacionItemGestioo[]) => void;
+    /** Dentro del formulario: agrega los ítems a la sección activa. */
+    onAgregar?: (items: CotizacionItemGestioo[]) => void;
+    /** Empresas y personas para buscar el cliente. */
+    entidades?: EntidadGestioo[];
+    /** Tasa a proponer si se cotiza en USD y el técnico no escribió una (dólar del día). */
+    tasaSugerida?: number | null;
+    /** Aplica cliente / moneda / tasa al formulario. */
+    onAplicarDatos?: (datos: DatosCotizacionIa) => void;
+    /**
+     * Desde la pantalla principal: recibe ítems y datos juntos para abrir «Crear cotización» ya llenado.
+     * Si se pasa, reemplaza a onAgregar / onAplicarDatos.
+     */
+    onCompletar?: (items: CotizacionItemGestioo[], datos: DatosCotizacionIa) => void;
+    /** Texto y estilo del botón que abre la ventana. */
+    textoBoton?: string;
+    claseBoton?: string;
 };
 
 const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
+
+const OPCION_LIBRE = "__LIBRE__";
+
+/* ---------- Cliente: búsqueda entre las entidades ---------- */
+const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const rutCompacto = (r: string | null | undefined) => String(r ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
+const PALABRAS_GENERICAS = new Set(["spa", "ltda", "limitada", "sa", "s", "a", "eirl", "cliente", "empresa", "de", "la", "el", "y"]);
+
+/** Entidad que mejor calza con lo escrito: primero por RUT, luego por palabras del nombre. */
+function buscarCliente(entidades: EntidadGestioo[], texto: string, rut: string | null): EntidadGestioo | null {
+    if (rut) {
+        const r = rutCompacto(rut);
+        const porRut = entidades.find((e) => rutCompacto(e.rut) === r);
+        if (porRut) return porRut;
+    }
+
+    const palabras = sinTildes(texto)
+        .split(/[^a-z0-9]+/)
+        .filter((p) => p.length >= 1 && !PALABRAS_GENERICAS.has(p));
+    if (palabras.length === 0) return null;
+
+    // Lo escrito sin espacios ni signos: «3 dental» → «3dental».
+    const compactoTexto = palabras.join("");
+
+    // Prioridad: 3 = nombre compacto igual; 2 = todas las palabras en el nombre; 1 = nombre compacto que contiene lo escrito.
+    // Dentro de la misma prioridad, se prefiere el nombre más corto.
+    let mejor: { e: EntidadGestioo; nivel: number; largo: number } | null = null;
+    for (const e of entidades) {
+        const tokensNombre = sinTildes(e.nombre).split(/[^a-z0-9]+/).filter(Boolean);
+        const tokens = new Set(tokensNombre);
+        const compactoNombre = tokensNombre.filter((t) => !PALABRAS_GENERICAS.has(t)).join("");
+
+        let nivel = 0;
+        if (compactoNombre === compactoTexto) nivel = 3;
+        else if (palabras.every((p) => tokens.has(p))) nivel = 2;
+        else if (compactoTexto.length >= 4 && compactoNombre.includes(compactoTexto)) nivel = 1;
+        if (nivel === 0) continue;
+
+        const largo = tokensNombre.length;
+        if (!mejor || nivel > mejor.nivel || (nivel === mejor.nivel && largo < mejor.largo)) {
+            mejor = { e, nivel, largo };
+        }
+    }
+    return mejor?.e ?? null;
+}
+
+/** Cambia el ítem por otra opción del catálogo o lo deja como ítem libre.
+ *  Si el técnico escribió el precio, se mantiene ese precio. */
+function aplicarOpcion(it: ItemPropuesto, valor: string): ItemPropuesto {
+    if (valor === OPCION_LIBRE) {
+        return {
+            ...it,
+            clave: null,
+            origen: "LIBRE",
+            productoId: null,
+            servicioId: null,
+            nombre: it.pedido,
+            descripcion: "",
+            precio: it.precioIndicado ? it.precio : 0,
+            precioCosto: null,
+            porcGanancia: null,
+            sku: null,
+            imagen: null,
+            tieneIVA: it.tipo === "PRODUCTO",
+        };
+    }
+
+    const alt = it.alternativas.find((a) => a.clave === valor);
+    if (!alt) return it;
+
+    return {
+        ...it,
+        ...alt,
+        origen: "CATALOGO",
+        precio: it.precioIndicado ? it.precio : alt.precio,
+    };
+}
+
+const etiquetaOpcion = (a: Alternativa) =>
+    `${a.tipo === "SERVICIO" ? "Servicio" : "Producto"} · ${a.nombre}${a.sku ? ` (${a.sku})` : ""} · ${clp(a.precio)}`;
 
 function mensajeError(error: unknown): string {
     const data = (error as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
     return data?.error || data?.message || "No se pudo armar la cotización con IA.";
 }
 
-export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) {
+export default function ArmarCotizacionIaModal({
+    seccionId,
+    onAgregar,
+    entidades = [],
+    tasaSugerida = null,
+    onAplicarDatos,
+    onCompletar,
+    textoBoton = "Armar con IA",
+    claseBoton = "px-3 py-1.5 rounded-xl border border-indigo-300 text-indigo-700 hover:bg-indigo-50 inline-flex items-center gap-1.5",
+}: Props) {
+    const usaDatos = Boolean(onAplicarDatos || onCompletar);
     const [abierto, setAbierto] = useState(false);
     const [indicaciones, setIndicaciones] = useState("");
     const [cargando, setCargando] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
+
+    // Datos de la cotización propuestos (con su casilla)
+    const [clienteId, setClienteId] = useState<string | null>(null);
+    const [aplicarCliente, setAplicarCliente] = useState(true);
+    const [tasa, setTasa] = useState<number | null>(null);
+    const [aplicarMoneda, setAplicarMoneda] = useState(true);
 
     const cerrar = () => {
         if (cargando) return;
@@ -82,7 +229,21 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
                 return;
             }
 
-            setPropuesta(data);
+            setPropuesta({
+                ...data,
+                cliente: data.cliente ?? "",
+                clienteRut: data.clienteRut ?? null,
+                moneda: data.moneda ?? null,
+                tasaCambio: data.tasaCambio ?? null,
+            });
+
+            const hayCliente = Boolean((data.cliente ?? "").trim() || data.clienteRut);
+            const encontrado = hayCliente ? buscarCliente(entidades, data.cliente ?? "", data.clienteRut ?? null) : null;
+            setClienteId(encontrado ? String(encontrado.id) : null);
+            setAplicarCliente(Boolean(encontrado));
+
+            setTasa(data.moneda === "USD" ? data.tasaCambio ?? tasaSugerida ?? null : null);
+            setAplicarMoneda(Boolean(data.moneda));
         } catch (e) {
             setError(mensajeError(e));
         } finally {
@@ -136,10 +297,41 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
             });
         }
 
-        onAgregar(items);
+        // Datos de la cotización: solo los marcados.
+        const datos: DatosCotizacionIa = {};
+        if (usaDatos) {
+            const ent = clienteId ? entidades.find((e) => String(e.id) === clienteId) : undefined;
+            if (aplicarCliente && ent) {
+                datos.tipoEntidad = ent.tipo;
+                datos.entidadId = String(ent.id);
+            }
+            if (aplicarMoneda && propuesta.moneda === "USD" && tasa && tasa >= 1) {
+                datos.moneda = "USD";
+                datos.tasaCambio = tasa;
+            } else if (aplicarMoneda && propuesta.moneda === "CLP") {
+                datos.moneda = "CLP";
+                datos.tasaCambio = 1;
+            }
+        }
+
+        if (onCompletar) {
+            onCompletar(items, datos);
+        } else {
+            onAgregar?.(items);
+            if (onAplicarDatos && Object.keys(datos).length > 0) onAplicarDatos(datos);
+        }
+
         setAbierto(false);
         setPropuesta(null);
         setIndicaciones("");
+    };
+
+    const cambiarOpcion = (linea: number, valor: string) => {
+        setPropuesta((actual) =>
+            actual
+                ? { ...actual, items: actual.items.map((it) => (it.linea === linea ? aplicarOpcion(it, valor) : it)) }
+                : actual
+        );
     };
 
     const libres = propuesta?.items.filter((i) => i.origen === "LIBRE" && !i.precioIndicado).length ?? 0;
@@ -149,9 +341,9 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
             <button
                 type="button"
                 onClick={() => setAbierto(true)}
-                className="px-3 py-1.5 rounded-xl border border-indigo-300 text-indigo-700 hover:bg-indigo-50 inline-flex items-center gap-1.5"
+                className={claseBoton}
             >
-                <RobotOutlined /> Armar con IA
+                <RobotOutlined /> {textoBoton}
             </button>
 
             <Modal
@@ -160,12 +352,15 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
                 title={<span><RobotOutlined /> Armar cotización con IA</span>}
                 width={820}
                 destroyOnHidden
+                maskClosable={false}
                 footer={
                     propuesta ? (
                         <div className="flex justify-between gap-2">
                             <Button onClick={() => setPropuesta(null)}>Volver a las indicaciones</Button>
                             <Button type="primary" onClick={agregar}>
-                                Agregar {propuesta.items.length} ítem{propuesta.items.length === 1 ? "" : "s"} a la cotización
+                                {onCompletar
+                                    ? `Crear cotización con ${propuesta.items.length} ítem${propuesta.items.length === 1 ? "" : "s"}`
+                                    : `Agregar ${propuesta.items.length} ítem${propuesta.items.length === 1 ? "" : "s"} a la cotización`}
                             </Button>
                         </div>
                     ) : (
@@ -205,6 +400,73 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
 
                 {propuesta && (
                     <div className="space-y-3">
+                        {/* Datos de la cotización: cliente y moneda (cada uno con su casilla) */}
+                        {(propuesta.cliente || propuesta.clienteRut || propuesta.moneda) && usaDatos ? (
+                            <div className="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3 space-y-2">
+                                <div className="text-xs font-semibold text-indigo-800">Datos de la cotización</div>
+
+                                {(propuesta.cliente || propuesta.clienteRut) && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Checkbox
+                                            checked={aplicarCliente}
+                                            disabled={!clienteId}
+                                            onChange={(e) => setAplicarCliente(e.target.checked)}
+                                        >
+                                            Cliente
+                                        </Checkbox>
+                                        <Select
+                                            size="small"
+                                            className="min-w-[280px] flex-1"
+                                            showSearch
+                                            allowClear
+                                            optionFilterProp="label"
+                                            placeholder="Elige el cliente"
+                                            value={clienteId ?? undefined}
+                                            onChange={(v?: string) => {
+                                                setClienteId(v ?? null);
+                                                setAplicarCliente(Boolean(v));
+                                            }}
+                                            options={entidades.map((e) => ({
+                                                value: String(e.id),
+                                                label: `${e.tipo === "PERSONA" ? "Persona" : "Empresa"} · ${e.nombre}${e.rut ? ` (${e.rut})` : ""}`,
+                                            }))}
+                                        />
+                                        <span className="text-xs text-slate-500 w-full">
+                                            Indicado: «{propuesta.cliente || propuesta.clienteRut}»
+                                            {!clienteId && " — no se encontró en las entidades; elígelo o créalo en el formulario."}
+                                        </span>
+                                    </div>
+                                )}
+
+                                {propuesta.moneda && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Checkbox checked={aplicarMoneda} onChange={(e) => setAplicarMoneda(e.target.checked)}>
+                                            Moneda: <b>{propuesta.moneda}</b>
+                                        </Checkbox>
+                                        {propuesta.moneda === "USD" && (
+                                            <span className="flex items-center gap-1 text-sm text-slate-600">
+                                                1 USD =
+                                                <InputDecimal
+                                                    value={tasa}
+                                                    miles={false}
+                                                    onChange={setTasa}
+                                                    placeholder="Tasa"
+                                                    className="w-24 rounded-md border border-slate-300 px-2 py-0.5"
+                                                />
+                                                CLP
+                                                {propuesta.tasaCambio === null && tasaSugerida ? (
+                                                    <span className="text-xs text-slate-400">(dólar del día)</span>
+                                                ) : null}
+                                            </span>
+                                        )}
+                                        {propuesta.moneda === "USD" && aplicarMoneda && !(tasa && tasa >= 1) && (
+                                            <span className="text-xs text-rose-600">Ingresa la tasa para aplicar USD.</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        ) : null}
+
                         <Alert
                             type={libres > 0 ? "warning" : "info"}
                             showIcon
@@ -229,6 +491,17 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
                                                 <Tag color="orange" className="m-0">Sin catálogo</Tag>
                                             )}
                                             {it.precioIndicado && <Tag color="purple" className="m-0">Precio indicado</Tag>}
+                                            {it.rango ? (
+                                                <Tooltip title="Rango de precio pedido: el selector solo muestra opciones dentro del rango">
+                                                    <Tag color="gold" className="m-0">
+                                                        {it.rango.min !== null && it.rango.max !== null
+                                                            ? `${clp(it.rango.min)} – ${clp(it.rango.max)}`
+                                                            : it.rango.max !== null
+                                                                ? `≤ ${clp(it.rango.max)}`
+                                                                : `≥ ${clp(it.rango.min ?? 0)}`}
+                                                    </Tag>
+                                                </Tooltip>
+                                            ) : null}
                                             {it.descuentoPorcentaje ? (
                                                 <Tag color="magenta" className="m-0">−{it.descuentoPorcentaje}%</Tag>
                                             ) : null}
@@ -242,6 +515,23 @@ export default function ArmarCotizacionIaModal({ seccionId, onAgregar }: Props) 
                                                 </Tooltip>
                                             ) : null}
                                         </div>
+
+                                        {/* Selector: otra opción del catálogo o ítem libre */}
+                                        {(it.alternativas?.length ?? 0) > 0 && (
+                                            <Select
+                                                size="small"
+                                                className="mt-1.5 w-full"
+                                                value={it.clave ?? OPCION_LIBRE}
+                                                onChange={(v: string) => cambiarOpcion(it.linea, v)}
+                                                showSearch
+                                                optionFilterProp="label"
+                                                popupMatchSelectWidth={false}
+                                                options={[
+                                                    ...(it.alternativas ?? []).map((a) => ({ value: a.clave, label: etiquetaOpcion(a) })),
+                                                    { value: OPCION_LIBRE, label: "Ítem libre (sin catálogo, completar precio)" },
+                                                ]}
+                                            />
+                                        )}
                                     </div>
                                     <div className="text-right text-sm shrink-0">
                                         <div className="text-slate-500">{it.cantidad} × {clp(it.precio)}</div>
