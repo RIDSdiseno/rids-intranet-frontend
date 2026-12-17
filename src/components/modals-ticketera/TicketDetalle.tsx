@@ -827,8 +827,9 @@ Soporte Técnico`;
                 }
             );
 
+            const contentType = res.headers["content-type"];
             const blob = new Blob([res.data], {
-                type: res.headers["content-type"] || att.mimeType || "application/octet-stream",
+                type: (typeof contentType === "string" && contentType) || att.mimeType || "application/octet-stream",
             });
 
             const url = window.URL.createObjectURL(blob);
