@@ -32,6 +32,7 @@ const MailerPage = lazy(() => import("./host/Mailer"));
 const ProteccionDatosPage = lazy(() => import("./host/ProteccionDatos"),);
 const ClientesPage = lazy(() => import("./host/ClientesGestiooPage"));
 const ProductosPage = lazy(() => import("./host/ProductosCotiPage"));
+const ServiciosPage = lazy(() => import("./host/ServiciosPage"));
 
 const HelpdeskLayout = lazy(() => import("../src/components/modals-ticketera/HelpdeskLayout"));
 const TicketeraRids = lazy(() => import("./host/TicketeraRids"));
@@ -233,6 +234,7 @@ export default function App() {
               <Route path="/tickets" element={<TicketsPage />} />
               <Route path="/clientes" element={<ClientesPage />} />
               <Route path="/productos" element={<ProductosPage />} />
+              <Route path="/servicios" element={<ServiciosPage />} />
               <Route path="/bitacora-tecnico" element={<BitacoraTecnicoPage />} />
               <Route path="/leypd" element={<LeypdPage />} />
             </Route>

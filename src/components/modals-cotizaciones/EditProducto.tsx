@@ -8,7 +8,7 @@ import {
     PercentageOutlined,
     InfoCircleOutlined,
 } from "@ant-design/icons";
-import { calcularPrecioTotal, calcularPorcGanancia } from "./utils";
+import { calcularPrecioTotal, calcularPorcGanancia, esCategoriaValida } from "./utils";
 import { useApi } from "./UseApi";
 import InputDecimal from "./InputDecimal";
 import { useMonedaPrecios, FilaMonedaPrecios, formatearCLP } from "./MonedaPrecios";
@@ -28,6 +28,7 @@ interface EditProductoModalProps {
     onClose: () => void;
     onSave: (productoData: any) => void;
     onBackToSelector: () => void;
+    categoriasDisponibles?: string[];
     apiLoading: boolean;
     onUpdateRealTime?: (itemActualizado: any) => void;
 }
@@ -53,6 +54,7 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
     onSave,
     apiLoading,
     onUpdateRealTime,
+    categoriasDisponibles,
 }) => {
 
     const [formData, setFormData] = React.useState<FormDataState>({
@@ -127,7 +129,7 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
                 precioVenta,
 
             categoria:
-                producto.categoria || "",
+                esCategoriaValida(producto.categoria) ? producto.categoria : "",
 
             stock:
                 producto.stock || 0,
@@ -154,13 +156,16 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
     const nombreInvalido = !formData.nombre.trim();
     const precioInvalido = formData.precio <= 0;
     const precioVentaInvalido = formData.precioTotal <= 0;
+    const opcionesCategoria = (categoriasDisponibles ?? []).filter((c) => esCategoriaValida(c));
+    const pideCategoria = opcionesCategoria.length > 0;
+    const categoriaInvalida = pideCategoria && !esCategoriaValida(formData.categoria);
 
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     if (!show || !producto) return null;
 
     const tieneErrores =
-        nombreInvalido || precioInvalido || precioVentaInvalido;
+        nombreInvalido || categoriaInvalida || precioInvalido || precioVentaInvalido;
 
     // ======================================================
     // SINCRONIZACIÓN TIEMPO REAL
@@ -232,6 +237,11 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
 
         if (nombreInvalido) {
             alert("El nombre del producto es obligatorio.");
+            return;
+        }
+
+        if (categoriaInvalida) {
+            alert("Selecciona una categoría.");
             return;
         }
 
@@ -457,6 +467,41 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
                             </p>
                         )}
                     </div>
+
+                    {/* CATEGORÍA (solo si la pantalla entrega la lista) */}
+                    {pideCategoria && (
+                        <div>
+                            <label className="block text-sm font-semibold text-slate-700">
+                                Categoría *
+                            </label>
+                            <select
+                                value={formData.categoria}
+                                onChange={(e) =>
+                                    setFormData((p) => ({
+                                        ...p,
+                                        categoria: e.target.value,
+                                    }))
+                                }
+                                className={`w-full border rounded-xl px-4 py-3 text-sm bg-white ${categoriaInvalida ? "border-rose-400" : "border-slate-300"}`}
+                            >
+                                <option value="">Seleccionar categoría</option>
+                                {esCategoriaValida(formData.categoria) &&
+                                    !opcionesCategoria.includes(formData.categoria) && (
+                                        <option value={formData.categoria}>{formData.categoria}</option>
+                                    )}
+                                {opcionesCategoria.map((c) => (
+                                    <option key={c} value={c}>
+                                        {c}
+                                    </option>
+                                ))}
+                            </select>
+                            {categoriaInvalida && (
+                                <p className="text-xs text-rose-600 mt-1">
+                                    Selecciona una categoría
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     {/* DESCRIPCIÓN */}
                     <div>
@@ -785,11 +830,13 @@ const EditProductoModal: React.FC<EditProductoModalProps> = ({
                             title={
                                 nombreInvalido
                                     ? "Nombre obligatorio"
-                                    : precioInvalido
-                                        ? "Costo inválido"
-                                        : precioVentaInvalido
-                                            ? "Precio de venta inválido"
-                                            : ""
+                                    : categoriaInvalida
+                                        ? "Categoría obligatoria"
+                                        : precioInvalido
+                                            ? "Costo inválido"
+                                            : precioVentaInvalido
+                                                ? "Precio de venta inválido"
+                                                : ""
                             }
                             className="flex-1 px-4 py-3 rounded-xl text-white bg-gradient-to-r from-cyan-600 to-blue-600 disabled:opacity-50"
                         >

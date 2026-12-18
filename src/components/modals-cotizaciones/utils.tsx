@@ -8,6 +8,17 @@ import { EstadoCotizacionGestioo, TipoCotizacionGestioo } from "./types";
 
 import { ItemTipoGestioo } from "./types";
 
+// Categoría real de un producto: no vacía y distinta de «Sin categoría».
+export function esCategoriaValida(categoria?: string | null): boolean {
+  const limpia = (categoria ?? "").trim();
+  if (!limpia) return false;
+
+  return (
+    limpia.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() !==
+    "sin categoria"
+  );
+}
+
 // =====================================================
 //  CÁLCULO DE TOTALES
 // =====================================================

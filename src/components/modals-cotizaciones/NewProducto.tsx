@@ -10,7 +10,7 @@ import {
     CloseOutlined,
 } from "@ant-design/icons";
 import { message, Tooltip } from "antd";
-import { calcularPrecioTotal, calcularPorcGanancia } from "./utils";
+import { calcularPrecioTotal, calcularPorcGanancia, esCategoriaValida } from "./utils";
 import type { ProductoForm } from "./types";
 import { useApi } from "./UseApi";
 import InputDecimal from "./InputDecimal";
@@ -56,12 +56,14 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
     const nombreInvalido = !formData.nombre?.trim();
     const precioInvalido = Number(formData.precio) <= 0;
     const precioVentaInvalido = Number(formData.precioTotal) <= 0;
+    const categoriaInvalida = !esCategoriaValida(formData.categoria);
 
     const formInvalido =
-        nombreInvalido || precioInvalido || precioVentaInvalido;
+        nombreInvalido || categoriaInvalida || precioInvalido || precioVentaInvalido;
 
     const motivoDeshabilitado = () => {
         if (nombreInvalido) return "El nombre del producto es obligatorio.";
+        if (categoriaInvalida) return "Selecciona una categoría.";
         if (precioInvalido)
             return "El precio de costo debe ser mayor a 0.";
         if (precioVentaInvalido)
@@ -306,19 +308,19 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
                         <div>
                             <label className="block text-sm font-semibold text-slate-700">
-                                Categoría
+                                Categoría *
                             </label>
                             <select
                                 value={formData.categoria}
                                 onChange={(e) =>
                                     onFormChange("categoria", e.target.value)
                                 }
-                                className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm bg-white"
+                                className={`w-full border rounded-xl px-4 py-3 text-sm bg-white ${categoriaInvalida ? "border-rose-400" : "border-slate-300"}`}
                             >
                                 <option value="">
                                     Seleccionar categoría
                                 </option>
-                                {categoriasDisponibles.map((c) => (
+                                {categoriasDisponibles.filter((c) => esCategoriaValida(c)).map((c) => (
                                     <option key={c} value={c}>
                                         {c}
                                     </option>

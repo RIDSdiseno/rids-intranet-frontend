@@ -758,7 +758,9 @@ const Cotizaciones: React.FC = () => {
             // Solo productos activos: los desactivados (p. ej. duplicados) no se ofrecen para cotizar.
             const productos = (productosData.data || productosData.items || productosData.rows || productosData || [])
                 .filter((p: any) => p?.activo !== false);
-            const servicios = serviciosData.data || serviciosData.items || serviciosData.rows || serviciosData || [];
+            // Solo servicios activos (los desactivados se gestionan en la página Servicios).
+            const servicios = (serviciosData.data || serviciosData.items || serviciosData.rows || serviciosData || [])
+                .filter((s: any) => s?.activo !== false);
 
             const productosMapeados =
                 productos.map((p: any) => ({
@@ -922,7 +924,8 @@ const Cotizaciones: React.FC = () => {
     const cargarServicios = async () => {
         try {
             const data = await apiFetch("/servicios-gestioo");
-            const servicios = data.data || data.items || data.rows || data || [];
+            const servicios = (data.data || data.items || data.rows || data || [])
+                .filter((s: any) => s?.activo !== false);
             setServiciosCatalogo(servicios);
             setShowSelectorServicio(true);
         } catch (e) {

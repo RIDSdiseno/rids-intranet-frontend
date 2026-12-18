@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { DeleteOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
-import { http } from "../../service/http";
+import { api } from "../../api/api";
 import { calcularTotales, calcularValoresItem, estadoConfig, formatearPrecio } from "../modals-cotizaciones/utils";
 import { ItemTipoGestioo, EstadoCotizacionGestioo, TipoCotizacionGestioo } from "../modals-cotizaciones/types";
 import type { CotizacionItemGestioo, EmpresaForm, ProductoForm, SeccionCotizacion } from "../modals-cotizaciones/types";
@@ -147,12 +147,12 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
     setComentario("");
     setError(null);
 
-    http.get("/entidades").then((res) => setEntidades(res.data?.data ?? [])).catch(() => setEntidades([]));
-    http.get("/productos-gestioo").then((res) => setProductos(res.data?.data ?? [])).catch(() => setProductos([]));
-    http.get("/servicios-gestioo").then((res) => setServicios(res.data?.data ?? [])).catch(() => setServicios([]));
+    api.get("/entidades").then((res) => setEntidades(res.data?.data ?? [])).catch(() => setEntidades([]));
+    api.get("/productos-gestioo").then((res) => setProductos(res.data?.data ?? [])).catch(() => setProductos([]));
+    api.get("/servicios-gestioo").then((res) => setServicios((res.data?.data ?? []).filter((s: any) => s?.activo !== false))).catch(() => setServicios([]));
 
     setLoadingEquipos(true);
-    http
+    api
       .get("/equipos", { params: { page: 1, pageSize: 1000 } })
       .then((res) => setEquipos(res.data?.data?.items ?? res.data?.items ?? []))
       .catch(() => setEquipos([]))
@@ -238,7 +238,7 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
 
   async function agregarProducto(producto: ProductoCatalogo) {
     try {
-      const res = await http.get(`/productos-gestioo/${producto.id}`);
+      const res = await api.get(`/productos-gestioo/${producto.id}`);
       const real: ProductoCatalogo = res.data?.data ?? producto;
       const nuevo: CotizacionItemGestioo = {
         id: siguienteItemId++,
@@ -312,7 +312,7 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
   async function crearEmpresa(datos: EntidadCreadaPayload) {
     setApiLoading(true);
     try {
-      const res = await http.post("/entidades", datos);
+      const res = await api.post("/entidades", datos);
       const creada: EntidadResumen = res.data?.data ?? res.data;
       setEntidades((prev) => [...prev, creada]);
       setEntidadId(creada.id);
@@ -328,7 +328,7 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
   async function crearPersona(datos: typeof PERSONA_FORM_VACIO & { tipo: string; origen: null }) {
     setApiLoading(true);
     try {
-      const res = await http.post("/entidades", datos);
+      const res = await api.post("/entidades", datos);
       const creada: EntidadResumen = res.data?.data ?? res.data;
       setEntidades((prev) => [...prev, creada]);
       setEntidadId(creada.id);
@@ -344,7 +344,7 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
   async function crearServicio(datos: ServicioCreadoPayload) {
     setApiLoading(true);
     try {
-      const res = await http.post("/servicios-gestioo", datos);
+      const res = await api.post("/servicios-gestioo", datos);
       const creado: ServicioCatalogo = res.data?.data ?? res.data;
       setServicios((prev) => [...prev, creado]);
       agregarServicio(creado);
@@ -421,7 +421,7 @@ export default function CrearCotizacionModal({ open, oportunidad, onClose, onCot
         personaResponsable: personaResponsable.trim() || null,
       };
 
-      const res = await http.post("/cotizaciones", payload);
+      const res = await api.post("/cotizaciones", payload);
       const cotizacionId: number | undefined = res.data?.data?.id;
       if (!cotizacionId) throw new Error("El backend no devolvió el id de la cotización creada.");
 

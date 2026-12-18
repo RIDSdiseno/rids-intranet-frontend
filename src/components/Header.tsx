@@ -353,9 +353,10 @@ const NAV: NavEntry[] = [
       { label: "Cotizaciones", to: COTIZACIONES, icon: <Receipt size={20} /> },
       { label: "Clientes", to: "/clientes", icon: <BriefcaseBusiness size={20} /> },
       { label: "Productos", to: "/productos", icon: <Package size={20} /> },
+      { label: "Servicios", to: "/servicios", icon: <Wrench size={20} /> },
       // Facturas SII removido de aquí — ahora solo en Cobranza (acceso restringido)
     ],
-    match: [ORDENESTALLER, COTIZACIONES, "/clientes", "/productos", "/tecnicos"],
+    match: [ORDENESTALLER, COTIZACIONES, "/clientes", "/productos", "/servicios", "/tecnicos"],
   },
   {
     type: "group",

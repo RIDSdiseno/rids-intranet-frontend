@@ -19,6 +19,8 @@ import {
     AlertCircle,
     CheckCircle2,
     Eye,
+    Power,
+    RotateCcw,
 } from "lucide-react";
 
 import { http } from "../service/http";
@@ -46,6 +48,7 @@ interface Producto {
     proveedor?: string | null;
     fecha_creacion?: string;
     estado?: string;
+    activo?: boolean;
 
     imagen?: string | null;
     publicId?: string | null;
@@ -209,6 +212,7 @@ const ProductosPage: React.FC = () => {
     const itemsPorPagina = 10;
 
     const [categoriaFiltro, setCategoriaFiltro] = useState("Todas");
+    const [estadoFiltro, setEstadoFiltro] = useState<"activos" | "inactivos" | "todos">("activos");
 
     const [showCreate, setShowCreate] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
@@ -274,6 +278,7 @@ const ProductosPage: React.FC = () => {
                 serie:
                     p.serie || `PROD-${p.id?.toString().padStart(4, "0") ?? "0000"}`,
                 estado: p.stock > 0 ? "Disponible" : "Agotado",
+                activo: p.activo !== false,
             }));
 
             setProductos(formateados);
@@ -295,8 +300,19 @@ const ProductosPage: React.FC = () => {
         return ["Todas", ...Array.from(set)];
     }, [productos]);
 
+    const activos = useMemo(
+        () => productos.filter((p) => p.activo !== false),
+        [productos]
+    );
+
     const filtrados = useMemo(() => {
         let lista = productos;
+
+        if (estadoFiltro === "activos") {
+            lista = lista.filter((p) => p.activo !== false);
+        } else if (estadoFiltro === "inactivos") {
+            lista = lista.filter((p) => p.activo === false);
+        }
 
         if (categoriaFiltro !== "Todas") {
             lista = lista.filter(
@@ -315,7 +331,7 @@ const ProductosPage: React.FC = () => {
         );
 
         return lista;
-    }, [productos, query, categoriaFiltro]);
+    }, [productos, query, categoriaFiltro, estadoFiltro]);
 
     const totalPaginas = Math.ceil(filtrados.length / itemsPorPagina);
     const paginados = useMemo(() => {
@@ -498,24 +514,74 @@ const ProductosPage: React.FC = () => {
         }
     };
 
-
     // función para eliminar un producto, con confirmación y manejo de errores
-    const handleDelete = async (id: number) => {
-        if (!window.confirm("¿Seguro deseas eliminar este producto?")) return;
-
+    // Activa o desactiva un producto (PATCH /productos-gestioo/:id/activo).
+    const cambiarActivo = async (p: Producto, activo: boolean) => {
         setIsSaving(true);
         try {
-            await http.delete(`/productos-gestioo/${id}`);
-            showNotification("success", "Producto eliminado exitosamente");
+            await http.patch(`/productos-gestioo/${p.id}/activo`, { activo });
+            showNotification(
+                "success",
+                activo
+                    ? "Producto reactivado"
+                    : "Producto desactivado: ya no aparece en cotizaciones nuevas"
+            );
             loadProductos();
-        } catch (err) {
-            console.error("❌ Error eliminando producto", err);
-            showNotification("error", "Error al eliminar el producto");
+        } catch (err: any) {
+            console.error("❌ Error cambiando estado del producto", err);
+            showNotification(
+                "error",
+                err?.response?.data?.error || "No se pudo cambiar el estado del producto"
+            );
         } finally {
             setIsSaving(false);
         }
     };
 
+    const handleToggleActivo = (p: Producto) => {
+        const activar = p.activo === false;
+        const mensaje = activar
+            ? `¿Reactivar «${p.nombre}»? Volverá a aparecer en el catálogo de cotizaciones.`
+            : `¿Desactivar «${p.nombre}»? Deja de aparecer en cotizaciones nuevas; las cotizaciones existentes no cambian.`;
+
+        if (!window.confirm(mensaje)) return;
+        void cambiarActivo(p, activar);
+    };
+
+    // Elimina solo si el producto nunca se usó; si está en uso, ofrece desactivarlo.
+    const handleDelete = async (p: Producto) => {
+        if (
+            !window.confirm(
+                `¿Eliminar «${p.nombre}»?\n\nSolo se borra si nunca se usó. Si aparece en cotizaciones, trabajos o equipos, se ofrecerá desactivarlo.`
+            )
+        )
+            return;
+
+        setIsSaving(true);
+        try {
+            await http.delete(`/productos-gestioo/${p.id}`);
+            showNotification("success", "Producto eliminado exitosamente");
+            loadProductos();
+        } catch (err: any) {
+            const data = err?.response?.data;
+
+            if (err?.response?.status === 409 && data?.enUso) {
+                setIsSaving(false);
+
+                if (p.activo !== false && window.confirm(`${data.error}\n\n¿Desactivarlo en su lugar?`)) {
+                    await cambiarActivo(p, false);
+                } else if (p.activo === false) {
+                    showNotification("error", data.error);
+                }
+                return;
+            }
+
+            console.error("❌ Error eliminando producto", err);
+            showNotification("error", data?.error || "Error al eliminar el producto");
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     // función para cambiar el estado del producto (disponible/agotado)
     return (
@@ -578,19 +644,25 @@ const ProductosPage: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-4 mt-4">
                                 <div className="px-3 py-1.5 bg-cyan-50 text-cyan-700 rounded-lg text-sm font-medium border border-cyan-200">
                                     <span className="font-bold">
-                                        {productos.length}
+                                        {activos.length}
                                     </span>{" "}
-                                    productos
+                                    productos activos
+                                </div>
+                                <div className="px-3 py-1.5 bg-slate-50 text-slate-600 rounded-lg text-sm font-medium border border-slate-200">
+                                    <span className="font-bold">
+                                        {productos.length - activos.length}
+                                    </span>{" "}
+                                    inactivos
                                 </div>
                                 <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-sm font-medium border border-green-200">
                                     <span className="font-bold">
-                                        {productos.filter((p) => p.stock > 0).length}
+                                        {activos.filter((p) => p.stock > 0).length}
                                     </span>{" "}
                                     disponibles
                                 </div>
                                 <div className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium border border-blue-200">
                                     <span className="font-bold">
-                                        {productos.reduce(
+                                        {activos.reduce(
                                             (acc, p) => acc + p.stock,
                                             0
                                         )}
@@ -633,6 +705,24 @@ const ProductosPage: React.FC = () => {
                                         {cat}
                                     </option>
                                 ))}
+                            </select>
+                        </div>
+
+                        <div className="max-w-xs w-full">
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Estado
+                            </label>
+                            <select
+                                value={estadoFiltro}
+                                onChange={(e) => {
+                                    setEstadoFiltro(e.target.value as "activos" | "inactivos" | "todos");
+                                    setPagina(1);
+                                }}
+                                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-sm"
+                            >
+                                <option value="activos">Activos</option>
+                                <option value="inactivos">Inactivos</option>
+                                <option value="todos">Todos</option>
                             </select>
                         </div>
                     </div>
@@ -707,7 +797,7 @@ const ProductosPage: React.FC = () => {
                         ) : (
                             <>
                                 {/* TABLA DESKTOP */}
-                                <div className="hidden lg:block">
+                                <div className="hidden lg:block overflow-x-auto">
                                     <table className="w-full">
                                         <thead className="bg-gradient-to-r from-slate-50 to-slate-100/80 border-b border-slate-200/80">
                                             <tr>
@@ -747,7 +837,7 @@ const ProductosPage: React.FC = () => {
                                                         Stock
                                                     </div>
                                                 </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                                                <th className="px-3 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider whitespace-nowrap">
                                                     Acciones
                                                 </th>
                                             </tr>
@@ -779,6 +869,7 @@ const ProductosPage: React.FC = () => {
                                                                 <div>
                                                                     <div className="text-sm font-semibold text-slate-900">
                                                                         {p.nombre}
+                                                                        {p.activo === false && (<span className="ml-2 inline-block px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200 align-middle">Inactivo</span>)}
                                                                     </div>
                                                                     {p.descripcion && (
                                                                         <div className="text-xs text-slate-500 truncate max-w-xs">
@@ -873,8 +964,8 @@ const ProductosPage: React.FC = () => {
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="flex items-center gap-2">
+                                                        <td className="px-3 py-4 whitespace-nowrap">
+                                                            <div className="flex items-center gap-1">
                                                                 <button
                                                                     onClick={() => openView(p)}
                                                                     className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
@@ -890,7 +981,14 @@ const ProductosPage: React.FC = () => {
                                                                     <Pencil size={18} />
                                                                 </button>
                                                                 <button
-                                                                    onClick={() => handleDelete(p.id)}
+                                                                    onClick={() => handleToggleActivo(p)}
+                                                                    className={`p-2 rounded-lg transition-colors ${p.activo === false ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-amber-600 hover:text-amber-700 hover:bg-amber-50"}`}
+                                                                    title={p.activo === false ? "Reactivar" : "Desactivar"}
+                                                                >
+                                                                    {p.activo === false ? <RotateCcw size={18} /> : <Power size={18} />}
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handleDelete(p)}
                                                                     className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
                                                                     title="Eliminar"
                                                                 >
@@ -927,6 +1025,7 @@ const ProductosPage: React.FC = () => {
                                                             <div>
                                                                 <h3 className="font-semibold text-slate-900">
                                                                     {p.nombre}
+                                                                    {p.activo === false && (<span className="ml-2 inline-block px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200 align-middle">Inactivo</span>)}
                                                                 </h3>
                                                                 <div className="text-sm text-slate-600 font-mono">
                                                                     {p.serie}
@@ -1032,7 +1131,14 @@ const ProductosPage: React.FC = () => {
                                                             Editar
                                                         </button>
                                                         <button
-                                                            onClick={() => handleDelete(p.id)}
+                                                            onClick={() => handleToggleActivo(p)}
+                                                            title={p.activo === false ? "Reactivar" : "Desactivar"}
+                                                            className={`flex-0 inline-flex items-center justify-center px-3 py-2.5 rounded-xl transition-all duration-200 font-medium border ${p.activo === false ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100" : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"}`}
+                                                        >
+                                                            {p.activo === false ? <RotateCcw size={16} /> : <Power size={16} />}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleDelete(p)}
                                                             className="flex-0 inline-flex items-center justify-center px-3 py-2.5 bg-red-50 text-red-700 rounded-xl hover:bg-red-100 transition-all duration-200 font-medium border border-red-200 hover:border-red-300"
                                                         >
                                                             <TrashIcon />
@@ -1224,7 +1330,7 @@ const ProductosPage: React.FC = () => {
                 formData={productoForm}
                 onFormChange={handleProductoFormChange}
                 categoriasDisponibles={categoriasDisponibles.filter(
-                    (cat) => cat !== "Todas"
+                    (cat) => cat !== "Todas" && cat !== "Sin categoría"
                 )}
                 apiLoading={isSaving}
             />
@@ -1232,6 +1338,9 @@ const ProductosPage: React.FC = () => {
             <EditProductoModal
                 show={showEdit}
                 producto={productoAEditar}
+                categoriasDisponibles={categoriasDisponibles.filter(
+                    (cat) => cat !== "Todas" && cat !== "Sin categoría"
+                )}
                 onClose={closeEdit}
                 onSave={handleGuardarProductoEditado}
                 onBackToSelector={closeEdit}
