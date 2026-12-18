@@ -18,7 +18,7 @@ import {
 } from "@ant-design/icons";
 import { Modal } from 'antd';
 import { motion } from "framer-motion";
-import { useApi } from "../components/modals-cotizaciones/UseApi";
+import { useApi } from "../components/modals-cotizaciones/comun/useApi";
 import {
     ViewCotizacionModal,
     CreateCotizacionModal,
@@ -33,10 +33,10 @@ import {
     GenerarPDFModal,
     NewServicioModal,
 } from "../components/modals-cotizaciones";
-import { generarPDF } from "../components/modals-cotizaciones/GenerarPDFModal";
+import { generarPDF } from "../components/modals-cotizaciones/cotizacion/GenerarPDFModal";
 import { http } from '../service/http';
-import SendCotizacionModal from "../components/modals-cotizaciones/coizaciones-enviadas/SendCotizacionModal";
-import CotizacionesEnviadas from "../components/modals-cotizaciones/coizaciones-enviadas/CotizacionesEnviadas";
+import SendCotizacionModal from "../components/modals-cotizaciones/enviadas/SendCotizacionModal";
+import CotizacionesEnviadas from "../components/modals-cotizaciones/enviadas/CotizacionesEnviadas";
 import type {
     CotizacionGestioo,
     EntidadGestioo,
@@ -49,14 +49,14 @@ import type {
     Toast,
     CotizacionItemGestioo,
     SeccionCotizacion
-} from "../components/modals-cotizaciones/types";
+} from "../components/modals-cotizaciones/comun/types";
 import { notification } from 'antd';
-import { escapeHtml, formatCurrency, buildCotizacionHtml } from '../components/modals-cotizaciones/coizaciones-enviadas/emailTemplates';
+import { escapeHtml, formatCurrency, buildCotizacionHtml } from '../components/modals-cotizaciones/enviadas/emailTemplates';
 import {
     TipoCotizacionGestioo,
     ItemTipoGestioo,
     EstadoCotizacionGestioo
-} from "../components/modals-cotizaciones/types";
+} from "../components/modals-cotizaciones/comun/types";
 import {
     calcularTotales,
     formatEstado,
@@ -67,19 +67,19 @@ import {
     redondearDecimal,
     calcularPrecioTotal,
     formatearMontoFinal
-} from "../components/modals-cotizaciones/utils";
+} from "../components/modals-cotizaciones/comun/utils";
 
 import CrearEquipoModal from "../components/modals-equipos/CrearEquipo";
 import type { EquipoDTO } from "../components/modals-equipos/equipos.types";
 
-import type { EquipoOption } from "../components/modals-cotizaciones/SelectEquipo";
+import type { EquipoOption } from "../components/modals-cotizaciones/equipos/SelectEquipo";
 
-import SelectEquipoModal from "../components/modals-cotizaciones/SelectEquipo";
+import SelectEquipoModal from "../components/modals-cotizaciones/equipos/SelectEquipo";
 
 import { useAuth } from "../components/hooks/useAuth"
-import CotizacionesMasivasManager from "../components/modals-cotizaciones/cotizaciones-masivas/CotizacionesMasivasManager";
-import ArmarCotizacionIaModal from "../components/modals-cotizaciones/ArmarCotizacionIaModal";
-import { useDolarDelDia } from "../components/modals-cotizaciones/DolarDelDia";
+import CotizacionesMasivasManager from "../components/modals-cotizaciones/masivas/CotizacionesMasivasManager";
+import ArmarCotizacionIaModal from "../components/modals-cotizaciones/cotizacion/ArmarCotizacionIaModal";
+import { useDolarDelDia } from "../components/modals-cotizaciones/comun/DolarDelDia";
 import { normalizarPdfOrigen } from "../components/modals-gestioo/pdfOrigen";
 
 import {

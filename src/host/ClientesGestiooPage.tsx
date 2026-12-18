@@ -329,7 +329,7 @@ const Modal: React.FC<ModalProps> = React.memo(
                         />
                     </EconnetCampo>
 
-                    <EconnetCampo etiqueta="RUT" obligatorio error={errorDe("rut")}>
+                    <EconnetCampo etiqueta="RUT" ayuda="Opcional" error={errorDe("rut")}>
                         <input
                             className={claseCampo("rut")}
                             placeholder="12.345.678-9"
@@ -559,7 +559,7 @@ const ClientesPage: React.FC = () => {
                 return v ? "" : "El nombre es obligatorio.";
 
             case "rut":
-                if (!v) return "El RUT es obligatorio.";
+                if (!v) return ""; // opcional: solo se valida si se escribió algo
                 return validarRUT(v) ? "" : "RUT inválido (ej: 12.345.678-9).";
 
             case "correo":

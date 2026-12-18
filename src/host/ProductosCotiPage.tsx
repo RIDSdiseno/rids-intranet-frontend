@@ -21,9 +21,9 @@ import {
 
 import { http } from "../service/http";
 
-import NewProducto from "../components/modals-cotizaciones/NewProducto";
-import EditProductoModal from "../components/modals-cotizaciones/EditProducto";
-import type { ProductoForm } from "../components/modals-cotizaciones/types";
+import NewProducto from "../components/modals-cotizaciones/productos/NewProducto";
+import EditProductoModal from "../components/modals-cotizaciones/productos/EditProducto";
+import type { ProductoForm } from "../components/modals-cotizaciones/comun/types";
 import {
     EconnetPagina,
     EconnetEncabezado,

@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 
 import { http } from "../service/http";
-import NewServicioModal from "../components/modals-cotizaciones/NewServicio";
-import EditServicioModal from "../components/modals-cotizaciones/EditServicio";
+import NewServicioModal from "../components/modals-cotizaciones/servicios/NewServicio";
+import EditServicioModal from "../components/modals-cotizaciones/servicios/EditServicio";
 import {
     EconnetPagina,
     EconnetEncabezado,

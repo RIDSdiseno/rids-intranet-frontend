@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { App, DatePicker, InputNumber, Select } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import { http } from "../../service/http";
-import NewEmpresaModal from "../modals-cotizaciones/NewEmpresa";
-import NewEntidadModal from "../modals-cotizaciones/NewEntidad";
-import type { EmpresaForm } from "../modals-cotizaciones/types";
+import NewEmpresaModal from "../modals-cotizaciones/entidades/NewEmpresa";
+import NewEntidadModal from "../modals-cotizaciones/entidades/NewEntidad";
+import type { EmpresaForm } from "../modals-cotizaciones/comun/types";
 import type {
   CrearOportunidadPayload,
   EditarOportunidadPayload,
