@@ -2,6 +2,7 @@
 // Catálogo de servicios (ServicioGestioo): listado con búsqueda y filtros,
 // crear/editar (categoría obligatoria), desactivar/reactivar y eliminar
 // (solo si el servicio no está en órdenes de taller).
+// Diseño: kit ECONNET (components/econnet-ui), mismo estilo que Cotizaciones.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Wrench,
@@ -11,13 +12,23 @@ import {
     Power,
     RotateCcw,
     Trash2,
-    ChevronLeft,
-    ChevronRight,
 } from "lucide-react";
 
 import { http } from "../service/http";
 import NewServicioModal from "../components/modals-cotizaciones/NewServicio";
 import EditServicioModal from "../components/modals-cotizaciones/EditServicio";
+import {
+    EconnetPagina,
+    EconnetEncabezado,
+    EconnetContador,
+    EconnetBuscador,
+    EconnetFiltros,
+    EconnetFiltro,
+    EconnetListado,
+    EconnetVacio,
+    EconnetPaginacion,
+    econnetClases,
+} from "../components/econnet-ui/EconnetUI";
 
 interface Servicio {
     id: number;
@@ -239,58 +250,90 @@ export default function ServiciosPage() {
 
     /* ================= RENDER ================= */
 
+    const accionesFila = (s: Servicio) => (
+        <div className="flex items-center gap-0.5">
+            <button
+                onClick={() => setServicioAEditar(s)}
+                disabled={isSaving}
+                className={`${econnetClases.botonIcono} text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700`}
+                title="Editar"
+            >
+                <Pencil size={16} />
+            </button>
+            <button
+                onClick={() => handleToggleActivo(s)}
+                disabled={isSaving}
+                className={`${econnetClases.botonIcono} ${s.activo === false ? "text-green-600 hover:bg-green-50 hover:text-green-700" : "text-amber-600 hover:bg-amber-50 hover:text-amber-700"}`}
+                title={s.activo === false ? "Reactivar" : "Desactivar"}
+            >
+                {s.activo === false ? <RotateCcw size={16} /> : <Power size={16} />}
+            </button>
+            <button
+                onClick={() => void handleDelete(s)}
+                disabled={isSaving}
+                className={`${econnetClases.botonIcono} text-red-600 hover:bg-red-50 hover:text-red-700`}
+                title="Eliminar"
+            >
+                <Trash2 size={16} />
+            </button>
+        </div>
+    );
+
+    const nombreConEstado = (s: Servicio) => (
+        <div className="text-sm font-semibold text-slate-900 break-words">
+            {s.nombre}
+            {s.activo === false && (
+                <span className="ml-2 inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 align-middle text-xs font-medium text-slate-600">
+                    Inactivo
+                </span>
+            )}
+        </div>
+    );
+
+    const desde = filtrados.length === 0 ? 0 : (paginaActual - 1) * POR_PAGINA + 1;
+    const hasta = Math.min(paginaActual * POR_PAGINA, filtrados.length);
+
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 lg:p-8">
-            <div className="max-w-7xl mx-auto space-y-6">
-                {/* ENCABEZADO */}
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white">
-                                <Wrench size={24} />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold text-slate-900">Servicios</h1>
-                                <p className="text-sm text-slate-500">
-                                    Catálogo de servicios para cotizaciones y taller
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2 mt-3">
-                            <div className="px-3 py-1.5 bg-cyan-50 text-cyan-700 rounded-lg text-sm font-medium border border-cyan-200">
-                                <span className="font-bold">{activos.length}</span> servicios activos
-                            </div>
-                            <div className="px-3 py-1.5 bg-slate-50 text-slate-600 rounded-lg text-sm font-medium border border-slate-200">
-                                <span className="font-bold">{servicios.length - activos.length}</span> inactivos
-                            </div>
-                            <div className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium border border-blue-200">
-                                <span className="font-bold">{categorias.length}</span> categorías
-                            </div>
-                        </div>
-                    </div>
-
-                    <button
-                        onClick={() => setShowNuevo(true)}
-                        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
-                    >
-                        <Plus size={18} /> Nuevo servicio
+        <EconnetPagina>
+            <EconnetEncabezado
+                icono={<Wrench size={20} />}
+                titulo="Servicios"
+                subtitulo="Catálogo de servicios para cotizaciones y taller."
+                contadores={
+                    <>
+                        <EconnetContador valor={activos.length} texto="activos" tono="cyan" />
+                        <EconnetContador valor={servicios.length - activos.length} texto="inactivos" />
+                        <EconnetContador valor={categorias.length} texto="categorías" />
+                    </>
+                }
+                acciones={
+                    <button onClick={() => setShowNuevo(true)} className={econnetClases.botonPrimario}>
+                        <Plus size={16} /> Nuevo servicio
                     </button>
-                </div>
+                }
+            >
+                <EconnetBuscador
+                    valor={query}
+                    onCambiar={(texto) => {
+                        setQuery(texto);
+                        setPagina(1);
+                    }}
+                    placeholder="Buscar por nombre, descripción, categoría o código..."
+                    icono={<Search size={16} />}
+                    resultado={query ? `${filtrados.length} resultados` : undefined}
+                />
 
-                {/* FILTROS */}
-                <div className="flex flex-col md:flex-row gap-4">
-                    <div className="max-w-xs w-full">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Categoría</label>
+                <EconnetFiltros>
+                    <EconnetFiltro etiqueta="Filtrar por categoría">
                         <select
                             value={categoriaFiltro}
                             onChange={(e) => {
                                 setCategoriaFiltro(e.target.value);
                                 setPagina(1);
                             }}
-                            className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-sm outline-none focus:ring-2 focus:ring-cyan-500"
+                            className={econnetClases.input}
                         >
-                            <option value="Todas">Todas</option>
+                            <option value="Todas">Todas las categorías</option>
                             {categorias.map((c) => (
                                 <option key={c} value={c}>{c}</option>
                             ))}
@@ -298,159 +341,107 @@ export default function ServiciosPage() {
                                 <option value={SIN_CATEGORIA}>{SIN_CATEGORIA}</option>
                             )}
                         </select>
-                    </div>
+                    </EconnetFiltro>
 
-                    <div className="max-w-xs w-full">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Estado</label>
+                    <EconnetFiltro etiqueta="Filtrar por estado">
                         <select
                             value={estadoFiltro}
                             onChange={(e) => {
                                 setEstadoFiltro(e.target.value as EstadoFiltro);
                                 setPagina(1);
                             }}
-                            className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-sm outline-none focus:ring-2 focus:ring-cyan-500"
+                            className={econnetClases.input}
                         >
                             <option value="activos">Activos</option>
                             <option value="inactivos">Inactivos</option>
                             <option value="todos">Todos</option>
                         </select>
-                    </div>
+                    </EconnetFiltro>
+                </EconnetFiltros>
+            </EconnetEncabezado>
 
-                    <div className="flex-1">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Buscar</label>
-                        <div className="relative">
-                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            <input
-                                value={query}
-                                onChange={(e) => {
-                                    setQuery(e.target.value);
-                                    setPagina(1);
-                                }}
-                                placeholder="Nombre, descripción, categoría o código…"
-                                className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl bg-white text-sm outline-none focus:ring-2 focus:ring-cyan-500"
-                            />
+            <EconnetListado
+                pie={
+                    <EconnetPaginacion
+                        pagina={paginaActual}
+                        totalPaginas={totalPaginas}
+                        onCambiar={setPagina}
+                        resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} servicios`}
+                    />
+                }
+            >
+                {isLoading ? (
+                    <EconnetVacio texto="Cargando servicios…" />
+                ) : visibles.length === 0 ? (
+                    <EconnetVacio texto="No hay servicios con estos filtros." />
+                ) : (
+                    <>
+                        {/* MÓVIL */}
+                        <div className="divide-y divide-cyan-100 md:hidden">
+                            {visibles.map((s) => (
+                                <div key={s.id} className={`px-4 py-4 ${s.activo === false ? "opacity-70" : ""}`}>
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            {nombreConEstado(s)}
+                                            <div className="mt-0.5 font-mono text-xs text-slate-500">{codigoServicio(s.id)}</div>
+                                        </div>
+                                        <div className="shrink-0 text-sm font-bold text-slate-900">{formatoCLP(s.precio)}</div>
+                                    </div>
+                                    <div className="mt-2 flex items-center justify-between gap-3">
+                                        <span className={econnetClases.insignia}>
+                                            {(s.categoria ?? "").trim() || SIN_CATEGORIA}
+                                        </span>
+                                        {accionesFila(s)}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-                    </div>
-                </div>
 
-                {/* TABLA */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-slate-50 border-b border-slate-200">
-                            <tr>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Código</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Servicio</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Categoría</th>
-                                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Precio</th>
-                                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider whitespace-nowrap">Duración</th>
-                                <th className="px-3 py-3 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {isLoading ? (
-                                <tr>
-                                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
-                                        Cargando servicios…
-                                    </td>
-                                </tr>
-                            ) : visibles.length === 0 ? (
-                                <tr>
-                                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
-                                        No hay servicios con estos filtros.
-                                    </td>
-                                </tr>
-                            ) : (
-                                visibles.map((s) => (
-                                    <tr key={s.id} className={`hover:bg-slate-50 ${s.activo === false ? "opacity-70" : ""}`}>
-                                        <td className="px-4 py-3 text-xs font-mono text-slate-600 whitespace-nowrap">
-                                            {codigoServicio(s.id)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="text-sm font-semibold text-slate-900">
-                                                {s.nombre}
-                                                {s.activo === false && (
-                                                    <span className="ml-2 inline-block px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200 align-middle">
-                                                        Inactivo
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {s.descripcion && (
-                                                <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">{s.descripcion}</div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className="inline-block px-2.5 py-1 text-xs rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                                                {(s.categoria ?? "").trim() || SIN_CATEGORIA}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
-                                            {formatoCLP(s.precio)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right text-sm text-slate-600 whitespace-nowrap">
-                                            {s.duracionHoras ? `${s.duracionHoras} h` : "—"}
-                                        </td>
-                                        <td className="px-3 py-3 whitespace-nowrap">
-                                            <div className="flex items-center gap-1">
-                                                <button
-                                                    onClick={() => setServicioAEditar(s)}
-                                                    disabled={isSaving}
-                                                    className="p-2 rounded-lg text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50 transition-colors"
-                                                    title="Editar"
-                                                >
-                                                    <Pencil size={18} />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleToggleActivo(s)}
-                                                    disabled={isSaving}
-                                                    className={`p-2 rounded-lg transition-colors ${s.activo === false ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-amber-600 hover:text-amber-700 hover:bg-amber-50"}`}
-                                                    title={s.activo === false ? "Reactivar" : "Desactivar"}
-                                                >
-                                                    {s.activo === false ? <RotateCcw size={18} /> : <Power size={18} />}
-                                                </button>
-                                                <button
-                                                    onClick={() => void handleDelete(s)}
-                                                    disabled={isSaving}
-                                                    className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors"
-                                                    title="Eliminar"
-                                                >
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </div>
-                                        </td>
+                        {/* ESCRITORIO */}
+                        <div className="hidden md:block">
+                            <table className={econnetClases.tabla}>
+                                <thead className={econnetClases.thead}>
+                                    <tr>
+                                        <th className={`${econnetClases.th} w-[10%]`}>Código</th>
+                                        <th className={`${econnetClases.th} w-[42%]`}>Servicio</th>
+                                        <th className={`${econnetClases.th} w-[20%]`}>Categoría</th>
+                                        <th className={`${econnetClases.th} w-[14%] text-right`}>Precio</th>
+                                        <th className={`${econnetClases.th} w-[14%] text-right`}>Duración</th>
+                                        <th className={`${econnetClases.th} w-[120px]`}>Acciones</th>
                                     </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* PAGINACIÓN */}
-                {filtrados.length > POR_PAGINA && (
-                    <div className="flex items-center justify-between text-sm text-slate-600">
-                        <span>
-                            {filtrados.length} servicios · página {paginaActual} de {totalPaginas}
-                        </span>
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => setPagina(Math.max(1, paginaActual - 1))}
-                                disabled={paginaActual <= 1}
-                                className="p-2 rounded-lg border border-slate-300 bg-white disabled:opacity-40"
-                                title="Anterior"
-                            >
-                                <ChevronLeft size={16} />
-                            </button>
-                            <button
-                                onClick={() => setPagina(Math.min(totalPaginas, paginaActual + 1))}
-                                disabled={paginaActual >= totalPaginas}
-                                className="p-2 rounded-lg border border-slate-300 bg-white disabled:opacity-40"
-                                title="Siguiente"
-                            >
-                                <ChevronRight size={16} />
-                            </button>
+                                </thead>
+                                <tbody className={econnetClases.tbody}>
+                                    {visibles.map((s) => (
+                                        <tr key={s.id} className={`${econnetClases.fila} ${s.activo === false ? "opacity-70" : ""}`}>
+                                            <td className={`${econnetClases.td} font-mono text-xs text-slate-600`}>
+                                                {codigoServicio(s.id)}
+                                            </td>
+                                            <td className={econnetClases.td}>
+                                                {nombreConEstado(s)}
+                                                {s.descripcion && (
+                                                    <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{s.descripcion}</div>
+                                                )}
+                                            </td>
+                                            <td className={econnetClases.td}>
+                                                <span className={econnetClases.insignia}>
+                                                    {(s.categoria ?? "").trim() || SIN_CATEGORIA}
+                                                </span>
+                                            </td>
+                                            <td className={`${econnetClases.td} whitespace-nowrap text-right font-bold text-slate-900`}>
+                                                {formatoCLP(s.precio)}
+                                            </td>
+                                            <td className={`${econnetClases.td} whitespace-nowrap text-right text-slate-600`}>
+                                                {s.duracionHoras ? `${s.duracionHoras} h` : "—"}
+                                            </td>
+                                            <td className={`${econnetClases.td} whitespace-nowrap`}>{accionesFila(s)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
-                    </div>
+                    </>
                 )}
-            </div>
+            </EconnetListado>
 
             {/* MODALES */}
             <NewServicioModal
@@ -478,6 +469,6 @@ export default function ServiciosPage() {
                     {notification.message}
                 </div>
             )}
-        </div>
+        </EconnetPagina>
     );
 }

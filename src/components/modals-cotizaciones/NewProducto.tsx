@@ -1,6 +1,5 @@
 // src/components/modals-cotizaciones/NewProducto.tsx
 import React, { useRef, useState } from "react";
-import { motion } from "framer-motion";
 import {
     BarcodeOutlined,
     PercentageOutlined,
@@ -14,7 +13,9 @@ import { calcularPrecioTotal, calcularPorcGanancia, esCategoriaValida } from "./
 import type { ProductoForm } from "./types";
 import { useApi } from "./UseApi";
 import InputDecimal from "./InputDecimal";
+import { verificarTipoItem, useConfirmarTipoItem } from "./verificarTipoItem";
 import { useMonedaPrecios, FilaMonedaPrecios, formatearCLP } from "./MonedaPrecios";
+import { EconnetModal, econnetModalClases } from "../econnet-ui/EconnetUI";
 
 const MAX_DESCRIPCION_PRODUCTO = 150;
 
@@ -47,6 +48,9 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
+
+    // Diálogo «¿Es un producto o un servicio?» (su contextHolder se renderiza abajo)
+    const { confirmar: confirmarTipoItem, contextHolder: confirmarTipoHolder } = useConfirmarTipoItem();
 
     if (!show) return null;
 
@@ -99,6 +103,20 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
 
             const nombreLimpio = formData.nombre.trim().replace(/\s+/g, " ");
 
+            // 0️⃣ Producto ↔ servicio: bloqueo (categoría o nombre de servicio) o aviso a confirmar
+            const revision = await verificarTipoItem("producto", nombreLimpio, formData.categoria);
+
+            if (revision?.bloqueo) {
+                setSubmitError(revision.bloqueo.mensaje);
+                return;
+            }
+
+            let confirmarTipo = false;
+            if (revision?.sospecha) {
+                confirmarTipo = await confirmarTipoItem("producto", revision.sospecha.mensaje);
+                if (!confirmarTipo) return;
+            }
+
             // 1️⃣ Crear producto
             const nuevoProductoResp = await fetchApi("/productos-gestioo", {
                 method: "POST",
@@ -117,6 +135,7 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
                     stock: formData.stock,
                     serie: formData.serie,
                     conIVA: conIVA,
+                    confirmarTipo,
                 }),
                 headers: { "Content-Type": "application/json" },
             });
@@ -245,186 +264,189 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
     // RENDER
     // ==========================
     return (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4">
-            <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative max-h-[90vh] overflow-y-auto"
-            >
-                {/* HEADER */}
-                <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-purple-50 to-pink-50 rounded-t-2xl">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-purple-500 rounded-xl text-white">
-                            <BarcodeOutlined className="text-lg" />
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-slate-800">
-                                Crear Nuevo Producto
-                            </h2>
-                            <p className="text-slate-600 text-sm mt-1">
-                                Complete la información del producto
-                            </p>
-                        </div>
+        // Diseño ECONNET: mismo modal que el resto del grupo (components/econnet-ui)
+        <EconnetModal
+            show={show}
+            onClose={onClose}
+            icono={<BarcodeOutlined className="text-lg" />}
+            titulo="Nuevo producto"
+            subtitulo="Complete la información del producto"
+            tamano="lg"
+            onSubmit={handleSubmit}
+            pie={
+                <>
+                    <button type="button" onClick={onClose} className={econnetModalClases.botonCancelar}>
+                        <CloseCircleOutlined /> Cancelar
+                    </button>
+
+                    <button
+                        type="submit"
+                        disabled={apiLoading || isSubmitting || formInvalido}
+                        title={motivoDeshabilitado()}
+                        className={econnetModalClases.botonGuardar}
+                    >
+                        {apiLoading || isSubmitting ? (
+                            <>
+                                <svg className="h-4 w-4 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                                </svg>
+                                Creando...
+                            </>
+                        ) : (
+                            <>
+                                <CheckCircleOutlined /> Crear producto
+                            </>
+                        )}
+                    </button>
+                </>
+            }
+        >
+            {confirmarTipoHolder}
+            {submitError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-start gap-2">
+                    <InfoCircleOutlined className="mt-0.5 text-rose-500" />
+                    <div>
+                        <p className="font-semibold">No se pudo crear el producto</p>
+                        <p>{submitError}</p>
                     </div>
                 </div>
+            )}
+            {/* NOMBRE / CATEGORÍA */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label className="block text-sm font-semibold text-slate-700">
+                        Nombre del Producto *
+                    </label>
+                    <input
+                        value={formData.nombre}
+                        onChange={(e) => {
+                            setSubmitError(null);
+                            onFormChange("nombre", e.target.value);
+                        }}
+                        className={nombreInvalido ? econnetModalClases.campoError : econnetModalClases.campo}
+                    />
+                </div>
 
-                <button
-                    onClick={onClose}
-                    className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-xl p-2 hover:bg-slate-100 rounded-lg"
-                >
-                    ✕
-                </button>
+                <div>
+                    <label className="block text-sm font-semibold text-slate-700">
+                        Categoría *
+                    </label>
+                    <select
+                        value={formData.categoria}
+                        onChange={(e) =>
+                            onFormChange("categoria", e.target.value)
+                        }
+                        className={categoriaInvalida ? econnetModalClases.campoError : econnetModalClases.campo}
+                    >
+                        <option value="">
+                            Seleccionar categoría
+                        </option>
+                        {categoriasDisponibles.filter((c) => esCategoriaValida(c)).map((c) => (
+                            <option key={c} value={c}>
+                                {c}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            </div>
 
-                {/* FORM */}
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                    {submitError && (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-start gap-2">
-                            <InfoCircleOutlined className="mt-0.5 text-rose-500" />
-                            <div>
-                                <p className="font-semibold">No se pudo crear el producto</p>
-                                <p>{submitError}</p>
+            {/* DESCRIPCIÓN */}
+            <div>
+                <label className="block text-sm font-semibold text-slate-700">
+                    Descripción
+                </label>
+                <textarea
+                    rows={3}
+                    value={formData.descripcion ?? ""}
+                    maxLength={MAX_DESCRIPCION_PRODUCTO}
+                    onChange={(e) =>
+                        onFormChange(
+                            "descripcion",
+                            e.target.value.slice(0, MAX_DESCRIPCION_PRODUCTO)
+                        )
+                    }
+                    className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm resize-none"
+                    placeholder="Descripción opcional del producto"
+                />
+
+                <div className="mt-1 text-right text-xs text-slate-400">
+                    {(formData.descripcion?.length || 0)}/{MAX_DESCRIPCION_PRODUCTO}
+                </div>
+            </div>
+
+            {/* PRECIOS */}
+            <div className="rounded-2xl border border-cyan-200 bg-cyan-50/40 p-4 shadow-sm">
+                <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-700">
+                    <PercentageOutlined className="text-cyan-600" />
+                    Cálculo de precios
+                </h3>
+
+                <Tooltip
+                    placement="bottomLeft"
+
+                    getPopupContainer={(triggerNode) =>
+                        triggerNode.parentElement ??
+                        document.body
+                    }
+
+                    title={
+                        <div className="max-w-[320px] text-xs leading-relaxed">
+
+                            <div className="font-semibold">
+                                ¿Cómo se calcula el margen?
                             </div>
+
+
+                            <div className="mt-1">
+                                El margen corresponde al porcentaje de ganancia
+                                contenido dentro del precio final de venta.
+                            </div>
+
+
+                            <div className="mt-2">
+                                <span className="font-semibold">
+                                    Precio de venta =
+                                </span>
+
+                                {" "}
+
+                                Costo ÷ (1 - Margen / 100)
+                            </div>
+
+
+                            <div className="mt-2">
+                                <span className="font-semibold">
+                                    Ganancia =
+                                </span>
+
+                                {" "}
+
+                                Precio de venta - Costo
+                            </div>
+
+
+                            <div className="mt-2 text-slate-300">
+                                Ejemplo: con un costo de $100.000 y un margen
+                                de 30%, el precio de venta es aproximadamente
+                                $142.857 y la ganancia es $42.857.
+                            </div>
+
+
+                            <div className="mt-2 text-amber-200">
+                                Margen no es lo mismo que sumar un 30% al costo.
+                                Si se sumara 30% al costo, el precio sería
+                                $130.000, pero el margen real sería menor.
+                            </div>
+
                         </div>
-                    )}
-                    {/* NOMBRE / CATEGORÍA */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-700">
-                                Nombre del Producto *
-                            </label>
-                            <input
-                                value={formData.nombre}
-                                onChange={(e) => {
-                                    setSubmitError(null);
-                                    onFormChange("nombre", e.target.value);
-                                }}
-                                className={`w-full border rounded-xl px-4 py-3 text-sm
-                                    ${nombreInvalido
-                                        ? "border-rose-400"
-                                        : "border-slate-300"
-                                    }`}
-                            />
-                        </div>
+                    }
+                >
+                    <span
+                        role="button"
+                        tabIndex={0}
 
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-700">
-                                Categoría *
-                            </label>
-                            <select
-                                value={formData.categoria}
-                                onChange={(e) =>
-                                    onFormChange("categoria", e.target.value)
-                                }
-                                className={`w-full border rounded-xl px-4 py-3 text-sm bg-white ${categoriaInvalida ? "border-rose-400" : "border-slate-300"}`}
-                            >
-                                <option value="">
-                                    Seleccionar categoría
-                                </option>
-                                {categoriasDisponibles.filter((c) => esCategoriaValida(c)).map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* DESCRIPCIÓN */}
-                    <div>
-                        <label className="block text-sm font-semibold text-slate-700">
-                            Descripción
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={formData.descripcion ?? ""}
-                            maxLength={MAX_DESCRIPCION_PRODUCTO}
-                            onChange={(e) =>
-                                onFormChange(
-                                    "descripcion",
-                                    e.target.value.slice(0, MAX_DESCRIPCION_PRODUCTO)
-                                )
-                            }
-                            className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm resize-none"
-                            placeholder="Descripción opcional del producto"
-                        />
-
-                        <div className="mt-1 text-right text-xs text-slate-400">
-                            {(formData.descripcion?.length || 0)}/{MAX_DESCRIPCION_PRODUCTO}
-                        </div>
-                    </div>
-
-                    {/* PRECIOS */}
-                    <div className="bg-cyan-50 border border-cyan-200 rounded-xl p-4">
-                        <h3 className="text-sm font-semibold text-slate-800 mb-3 flex items-center gap-2">
-                            <PercentageOutlined />
-                            Cálculo de precios
-                        </h3>
-
-                        <Tooltip
-                            placement="bottomLeft"
-
-                            getPopupContainer={(triggerNode) =>
-                                triggerNode.parentElement ??
-                                document.body
-                            }
-
-                            title={
-                                <div className="max-w-[320px] text-xs leading-relaxed">
-
-                                    <div className="font-semibold">
-                                        ¿Cómo se calcula el margen?
-                                    </div>
-
-
-                                    <div className="mt-1">
-                                        El margen corresponde al porcentaje de ganancia
-                                        contenido dentro del precio final de venta.
-                                    </div>
-
-
-                                    <div className="mt-2">
-                                        <span className="font-semibold">
-                                            Precio de venta =
-                                        </span>
-
-                                        {" "}
-
-                                        Costo ÷ (1 - Margen / 100)
-                                    </div>
-
-
-                                    <div className="mt-2">
-                                        <span className="font-semibold">
-                                            Ganancia =
-                                        </span>
-
-                                        {" "}
-
-                                        Precio de venta - Costo
-                                    </div>
-
-
-                                    <div className="mt-2 text-slate-300">
-                                        Ejemplo: con un costo de $100.000 y un margen
-                                        de 30%, el precio de venta es aproximadamente
-                                        $142.857 y la ganancia es $42.857.
-                                    </div>
-
-
-                                    <div className="mt-2 text-amber-200">
-                                        Margen no es lo mismo que sumar un 30% al costo.
-                                        Si se sumara 30% al costo, el precio sería
-                                        $130.000, pero el margen real sería menor.
-                                    </div>
-
-                                </div>
-                            }
-                        >
-                            <span
-                                role="button"
-                                tabIndex={0}
-
-                                className="
+                        className="
             inline-flex
             cursor-help
             items-center
@@ -435,206 +457,206 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
             transition
             hover:text-cyan-900
         "
-                            >
-                                <InfoCircleOutlined />
+                    >
+                        <InfoCircleOutlined />
 
-                                ¿Cómo se calcula el margen?
-                            </span>
-                        </Tooltip>
+                        ¿Cómo se calcula el margen?
+                    </span>
+                </Tooltip>
 
-                        <FilaMonedaPrecios
-                            moneda={precios.moneda}
-                            onMoneda={precios.cambiarMoneda}
-                            tasa={precios.tasa}
-                            onTasa={handleTasaChange}
-                        />
+                <FilaMonedaPrecios
+                    moneda={precios.moneda}
+                    onMoneda={precios.cambiarMoneda}
+                    tasa={precios.tasa}
+                    onTasa={handleTasaChange}
+                />
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
-                            {/* COSTO */}
-                            <div className="flex flex-col gap-2">
-                                {/* Costo: en USD se escribe en dólares y se guarda usd × tasa en CLP */}
-                                {precios.enUSD ? (
-                                    <InputDecimal
-                                        key="costo-usd"
-                                        value={precios.aUSD(formData.precio)}
-                                        onChange={(usd) => handlePrecioChange(precios.aCLP(usd))}
-                                        placeholder="Costo USD (ej. 45,50)"
-                                        className={`border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
-                                    />
-                                ) : (
-                                    <InputDecimal
-                                        key="costo-clp"
-                                        value={formData.precio}
-                                        onChange={(valor) => handlePrecioChange(valor ?? 0)}
-                                        placeholder="Costo (ej. 18.500,50)"
-                                        disabled={precios.moneda === "USD"}
-                                        className={`border rounded-xl px-3 py-2 disabled:bg-gray-100 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
-                                    />
-                                )}
+                    {/* COSTO */}
+                    <div className="flex flex-col gap-2">
+                        {/* Costo: en USD se escribe en dólares y se guarda usd × tasa en CLP */}
+                        {precios.enUSD ? (
+                            <InputDecimal
+                                key="costo-usd"
+                                value={precios.aUSD(formData.precio)}
+                                onChange={(usd) => handlePrecioChange(precios.aCLP(usd))}
+                                placeholder="Costo USD (ej. 45,50)"
+                                className={`border rounded-xl px-3 py-2 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                            />
+                        ) : (
+                            <InputDecimal
+                                key="costo-clp"
+                                value={formData.precio}
+                                onChange={(valor) => handlePrecioChange(valor ?? 0)}
+                                placeholder="Costo (ej. 18.500,50)"
+                                disabled={precios.moneda === "USD"}
+                                className={`border rounded-xl px-3 py-2 disabled:bg-gray-100 ${conIVA ? "opacity-50 bg-gray-100 text-gray-400" : ""}`}
+                            />
+                        )}
 
-                                {precios.enUSD && (
-                                    <div className="text-xs text-slate-500">
-                                        = ${formatearCLP(formData.precio)} CLP
-                                    </div>
-                                )}
-
-                                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={conIVA}
-                                        onChange={(e) =>
-                                            handleConIVAChange(
-                                                e.target.checked
-                                            )
-                                        }
-                                    />
-
-                                    Precio incluye IVA
-                                </label>
-
-                                <div className="text-xs font-semibold text-slate-600">
-                                    {conIVA
-                                        ? `Costo sin IVA: $${formatearCLP(formData.precio / 1.19)}`
-                                        : `Costo neto: $${formatearCLP(formData.precio)}`
-                                    }
-                                </div>
-                            </div>
-
-
-                            {/* MARGEN */}
-                            <div className="flex flex-col gap-2">
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={99.99}
-                                    step={0.01}
-                                    inputMode="decimal"
-                                    value={
-                                        formData.porcGanancia === 0
-                                            ? ""
-                                            : formData.porcGanancia
-                                    }
-                                    onChange={(e) => {
-                                        const value =
-                                            e.currentTarget.valueAsNumber;
-
-                                        const margen =
-                                            Number.isNaN(value)
-                                                ? 0
-                                                : Math.min(
-                                                    99.99,
-                                                    Math.max(0, value)
-                                                );
-
-                                        handlePorcGananciaChange(
-                                            margen
-                                        );
-                                    }}
-                                    placeholder="% Margen"
-                                    className="border rounded-xl px-3 py-2"
-                                />
-
-                                <div className="text-xs font-semibold text-slate-600">
-                                    Margen aplicado:{" "}
-                                    <span className="text-cyan-700">
-                                        {Number(formData.porcGanancia || 0).toLocaleString(
-                                            "es-CL",
-                                            {
-                                                minimumFractionDigits: 0,
-                                                maximumFractionDigits: 2,
-                                            }
-                                        )}%
-                                    </span>
-
-                                    <div className="mt-1 text-emerald-600">
-                                        Ganancia: $
-                                        {formatearCLP(Math.max(
-                                            0,
-                                            Number(formData.precioTotal || 0) -
-                                            (
-                                                conIVA
-                                                    ? Number(formData.precio || 0) / 1.19
-                                                    : Number(formData.precio || 0)
-                                            )
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-
-
-                            {/* PRECIO DE VENTA */}
-                            <div className="flex flex-col gap-2">
-                                {/* Venta: acepta decimales; en USD se escribe en dólares */}
-                                {precios.enUSD ? (
-                                    <InputDecimal
-                                        key="venta-usd"
-                                        value={precios.aUSD(formData.precioTotal)}
-                                        onChange={(usd) => handlePrecioTotalChange(precios.aCLP(usd))}
-                                        placeholder="Precio venta USD"
-                                        className="border rounded-xl px-3 py-2 font-semibold text-emerald-700"
-                                    />
-                                ) : (
-                                    <InputDecimal
-                                        key="venta-clp"
-                                        value={formData.precioTotal}
-                                        onChange={(valor) => handlePrecioTotalChange(valor ?? 0)}
-                                        placeholder="Precio venta"
-                                        disabled={precios.moneda === "USD"}
-                                        className="border rounded-xl px-3 py-2 font-semibold text-emerald-700 disabled:bg-gray-100"
-                                    />
-                                )}
-
-                                {precios.enUSD && (
-                                    <div className="text-xs text-slate-500">
-                                        = ${formatearCLP(formData.precioTotal)} CLP
-                                    </div>
-                                )}
-
-                                <div className="text-xs font-semibold text-slate-600">
-                                    Precio final:{" "}
-                                    <span className="text-emerald-700">
-                                        ${formatearCLP(formData.precioTotal)}
-                                    </span>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        {(precioInvalido || precioVentaInvalido) && (
-                            <div className="mt-3 text-xs text-amber-700 flex items-center gap-2">
-                                <InfoCircleOutlined />
-                                Revisa los valores de costo y precio de venta.
+                        {precios.enUSD && (
+                            <div className="text-xs text-slate-500">
+                                = ${formatearCLP(formData.precio)} CLP
                             </div>
                         )}
+
+                        <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={conIVA}
+                                onChange={(e) =>
+                                    handleConIVAChange(
+                                        e.target.checked
+                                    )
+                                }
+                            />
+
+                            Precio incluye IVA
+                        </label>
+
+                        <div className="text-xs font-semibold text-slate-600">
+                            {conIVA
+                                ? `Costo sin IVA: $${formatearCLP(formData.precio / 1.19)}`
+                                : `Costo neto: $${formatearCLP(formData.precio)}`
+                            }
+                        </div>
                     </div>
 
-                    {/* IMAGEN */}
-                    <div>
-                        <label className="block text-sm font-semibold text-slate-700">
-                            Imagen del Producto
-                        </label>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                                onFormChange("imagenFile", e.target.files?.[0] || null)
-                            }
-                            className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm"
-                        />
-                        {formData.imagenFile && (
-                            <div className="mt-3 relative inline-block group">
-                                <img
-                                    src={URL.createObjectURL(formData.imagenFile)}
-                                    alt="preview"
-                                    className="w-32 h-32 object-cover rounded-xl border shadow-sm"
-                                />
 
-                                <button
-                                    type="button"
-                                    onClick={handleRemoveImage}
-                                    className="
+                    {/* MARGEN */}
+                    <div className="flex flex-col gap-2">
+                        <input
+                            type="number"
+                            min={0}
+                            max={99.99}
+                            step={0.01}
+                            inputMode="decimal"
+                            value={
+                                formData.porcGanancia === 0
+                                    ? ""
+                                    : formData.porcGanancia
+                            }
+                            onChange={(e) => {
+                                const value =
+                                    e.currentTarget.valueAsNumber;
+
+                                const margen =
+                                    Number.isNaN(value)
+                                        ? 0
+                                        : Math.min(
+                                            99.99,
+                                            Math.max(0, value)
+                                        );
+
+                                handlePorcGananciaChange(
+                                    margen
+                                );
+                            }}
+                            placeholder="% Margen"
+                            className="border rounded-xl px-3 py-2"
+                        />
+
+                        <div className="text-xs font-semibold text-slate-600">
+                            Margen aplicado:{" "}
+                            <span className="text-cyan-700">
+                                {Number(formData.porcGanancia || 0).toLocaleString(
+                                    "es-CL",
+                                    {
+                                        minimumFractionDigits: 0,
+                                        maximumFractionDigits: 2,
+                                    }
+                                )}%
+                            </span>
+
+                            <div className="mt-1 text-emerald-600">
+                                Ganancia: $
+                                {formatearCLP(Math.max(
+                                    0,
+                                    Number(formData.precioTotal || 0) -
+                                    (
+                                        conIVA
+                                            ? Number(formData.precio || 0) / 1.19
+                                            : Number(formData.precio || 0)
+                                    )
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+
+                    {/* PRECIO DE VENTA */}
+                    <div className="flex flex-col gap-2">
+                        {/* Venta: acepta decimales; en USD se escribe en dólares */}
+                        {precios.enUSD ? (
+                            <InputDecimal
+                                key="venta-usd"
+                                value={precios.aUSD(formData.precioTotal)}
+                                onChange={(usd) => handlePrecioTotalChange(precios.aCLP(usd))}
+                                placeholder="Precio venta USD"
+                                className="border rounded-xl px-3 py-2 font-semibold text-emerald-700"
+                            />
+                        ) : (
+                            <InputDecimal
+                                key="venta-clp"
+                                value={formData.precioTotal}
+                                onChange={(valor) => handlePrecioTotalChange(valor ?? 0)}
+                                placeholder="Precio venta"
+                                disabled={precios.moneda === "USD"}
+                                className="border rounded-xl px-3 py-2 font-semibold text-emerald-700 disabled:bg-gray-100"
+                            />
+                        )}
+
+                        {precios.enUSD && (
+                            <div className="text-xs text-slate-500">
+                                = ${formatearCLP(formData.precioTotal)} CLP
+                            </div>
+                        )}
+
+                        <div className="text-xs font-semibold text-slate-600">
+                            Precio final:{" "}
+                            <span className="text-emerald-700">
+                                ${formatearCLP(formData.precioTotal)}
+                            </span>
+                        </div>
+                    </div>
+
+                </div>
+
+                {(precioInvalido || precioVentaInvalido) && (
+                    <div className="mt-3 text-xs text-amber-700 flex items-center gap-2">
+                        <InfoCircleOutlined />
+                        Revisa los valores de costo y precio de venta.
+                    </div>
+                )}
+            </div>
+
+            {/* IMAGEN */}
+            <div>
+                <label className="block text-sm font-semibold text-slate-700">
+                    Imagen del Producto
+                </label>
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                        onFormChange("imagenFile", e.target.files?.[0] || null)
+                    }
+                    className={econnetModalClases.campo}
+                />
+                {formData.imagenFile && (
+                    <div className="mt-3 relative inline-block group">
+                        <img
+                            src={URL.createObjectURL(formData.imagenFile)}
+                            alt="preview"
+                            className="w-32 h-32 object-cover rounded-xl border shadow-sm"
+                        />
+
+                        <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            className="
         absolute -top-2 -right-2
         bg-white
         text-slate-600
@@ -648,69 +670,19 @@ const NewProductoModal: React.FC<NewProductoModalProps> = ({
         duration-200
         border border-slate-200
       "
-                                >
-                                    <CloseOutlined className="text-sm" />
-                                </button>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* BOTONES */}
-                    <div className="flex gap-3 pt-4 border-t border-slate-200">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="flex-1 px-4 py-3 rounded-xl bg-white text-slate-700 border border-slate-300"
                         >
-                            <CloseCircleOutlined /> Cancelar
-                        </button>
-
-                        <button
-                            type="submit"
-                            disabled={apiLoading || isSubmitting || formInvalido}
-                            title={motivoDeshabilitado()}
-                            className="flex-1 px-4 py-3 rounded-xl text-white bg-gradient-to-r from-purple-600 to-pink-600 disabled:opacity-50 flex items-center justify-center gap-2"
-                        >
-                            {apiLoading || isSubmitting ? (
-                                <>
-                                    {/* Spinner SVG */}
-                                    <svg
-                                        className="animate-spin h-4 w-4 text-white"
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <circle
-                                            className="opacity-25"
-                                            cx="12" cy="12" r="10"
-                                            stroke="currentColor"
-                                            strokeWidth="4"
-                                        />
-                                        <path
-                                            className="opacity-75"
-                                            fill="currentColor"
-                                            d="M4 12a8 8 0 018-8v8z"
-                                        />
-                                    </svg>
-                                    Creando...
-                                </>
-                            ) : (
-                                <>
-                                    <CheckCircleOutlined />
-                                    Crear Producto
-                                </>
-                            )}
+                            <CloseOutlined className="text-sm" />
                         </button>
                     </div>
+                )}
+            </div>
 
-                    {apiLoading && (
-                        <p className="text-xs text-slate-500 text-center mt-2">
-                            Creando producto, por favor espere…
-                        </p>
-                    )}
-                </form>
-            </motion.div>
-        </div>
+            {apiLoading && (
+                <p className="text-xs text-slate-500 text-center mt-2">
+                    Creando producto, por favor espere…
+                </p>
+            )}
+        </EconnetModal>
     );
 };
 

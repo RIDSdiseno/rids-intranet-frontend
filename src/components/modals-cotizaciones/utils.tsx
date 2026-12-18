@@ -9,14 +9,18 @@ import { EstadoCotizacionGestioo, TipoCotizacionGestioo } from "./types";
 import { ItemTipoGestioo } from "./types";
 
 // Categoría real de un producto: no vacía y distinta de «Sin categoría».
+// Categoría de PRODUCTO válida: ni vacía, ni «Sin categoría», ni «Servicios»
+// (los servicios tienen su propia tabla y sus propias categorías).
 export function esCategoriaValida(categoria?: string | null): boolean {
   const limpia = (categoria ?? "").trim();
   if (!limpia) return false;
 
-  return (
-    limpia.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() !==
-    "sin categoria"
-  );
+  const comparable = limpia
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  return !["sin categoria", "servicio", "servicios"].includes(comparable);
 }
 
 // =====================================================

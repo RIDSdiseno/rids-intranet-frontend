@@ -1,4 +1,5 @@
 // src/host/ClientesGestiooPage.tsx
+// Diseño: kit ECONNET (components/econnet-ui), mismo estilo que Cotizaciones.
 import React, {
     useEffect,
     useState,
@@ -11,7 +12,6 @@ import {
     Pencil,
     Trash2,
     Plus,
-    X,
     Search,
     Mail,
     Phone,
@@ -21,11 +21,24 @@ import {
     AlertCircle,
     Loader2,
     CheckCircle2,
-    ChevronRight,
-    Shield,
 } from "lucide-react";
 
-import { http } from "../service/http";
+import { api } from "../api/api";
+import {
+    EconnetPagina,
+    EconnetEncabezado,
+    EconnetContador,
+    EconnetBuscador,
+    EconnetFiltros,
+    EconnetFiltro,
+    EconnetListado,
+    EconnetVacio,
+    EconnetPaginacion,
+    econnetClases,
+    EconnetModal,
+    EconnetCampo,
+    econnetModalClases,
+} from "../components/econnet-ui/EconnetUI";
 
 /* =====================================================================
    TIPOS
@@ -173,7 +186,7 @@ const Modal: React.FC<ModalProps> = React.memo(
         handleBlur,
         modalError,
     }) => {
-        const [isClosing, setIsClosing] = useState(false);
+        const [, setIsClosing] = useState(false);
         const firstInputRef = useRef<HTMLInputElement>(null);
 
         const handleClose = useCallback(() => {
@@ -214,375 +227,157 @@ const Modal: React.FC<ModalProps> = React.memo(
             }
         };
 
-        const tipoIcon =
-            form.tipo === "PERSONA" ? (
-                <User className="w-5 h-5 text-white" />
-            ) : (
-                <Building2 className="w-5 h-5 text-white" />
-            );
+        const claseCampo = (campo: CamposValidables) =>
+            errors[campo] && touched[campo] ? econnetModalClases.campoError : econnetModalClases.campo;
+        const errorDe = (campo: CamposValidables) =>
+            errors[campo] && touched[campo] ? errors[campo] : undefined;
 
         return (
-            <div
-                className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200 ${isClosing ? "bg-black/0 backdrop-blur-0" : "bg-black/50 backdrop-blur-sm"
-                    }`}
-            >
-                <div
-                    className={`bg-gradient-to-br from-white to-gray-50/80 rounded-2xl shadow-2xl w-full max-w-md transform transition-all duration-200 ${isClosing ? "scale-95 opacity-0" : "scale-100 opacity-100"
-                        } border border-gray-200/50`}
-                >
-                    <div className="relative">
-                        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 to-blue-500 rounded-t-2xl" />
-
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                onSave();
-                            }}
+            <EconnetModal
+                show={show}
+                onClose={handleClose}
+                icono={form.tipo === "PERSONA" ? <User size={20} /> : <Building2 size={20} />}
+                titulo={title}
+                subtitulo="Complete los campos obligatorios (*)"
+                capa="z-50"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    onSave();
+                }}
+                pie={
+                    <>
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            disabled={isSaving}
+                            className={econnetModalClases.botonCancelar}
                         >
-                            <div className="p-6">
-                                <div className="flex justify-between items-center mb-6">
-                                    <div className="flex items-center gap-3">
-                                        <div className="p-2 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-lg shadow-sm">
-                                            {tipoIcon}
-                                        </div>
-
-                                        <div>
-                                            <h2 className="text-xl font-bold text-gray-900">
-                                                {title}
-                                            </h2>
-                                            <p className="text-xs text-gray-500 mt-0.5">
-                                                Complete todos los campos requeridos
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleClose}
-                                        className="p-2 hover:bg-gray-100/80 rounded-lg transition-all duration-200 hover:scale-105"
-                                        disabled={isSaving}
-                                    >
-                                        <X size={20} className="text-gray-400 hover:text-gray-600" />
-                                    </button>
-                                </div>
-
-                                {modalError && (
-                                    <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                                        <div className="flex items-start gap-2">
-                                            <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-500" />
-                                            <div>
-                                                <p className="font-semibold">No se pudo guardar la entidad</p>
-                                                <p className="mt-0.5">{modalError}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                                    {/* TIPO */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                {form.tipo === "PERSONA" ? (
-                                                    <User size={14} />
-                                                ) : (
-                                                    <Building2 size={14} />
-                                                )}
-                                                Tipo de entidad
-                                                <span className="text-red-500 ml-0.5">*</span>
-                                            </span>
-                                        </label>
-
-                                        <div className="relative">
-                                            <select
-                                                className="w-full px-4 py-3.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-cyan-100 focus:border-cyan-400 outline-none transition-all duration-200 appearance-none bg-white cursor-pointer"
-                                                value={form.tipo}
-                                                onChange={(e) => {
-                                                    const tipo = e.target.value as TipoEntidad;
-
-                                                    setForm((prev) => ({
-                                                        ...prev,
-                                                        tipo,
-                                                        origen: prev.origen || "OTRO",
-                                                    }));
-                                                }}
-                                                disabled={isSaving}
-                                            >
-                                                <option value="EMPRESA">Empresa</option>
-                                                <option value="PERSONA">Persona</option>
-                                            </select>
-
-                                            <ChevronRight className="absolute right-4 top-1/2 transform -translate-y-1/2 rotate-90 text-gray-400 w-4 h-4 pointer-events-none" />
-                                        </div>
-                                    </div>
-
-                                    {/* NOMBRE */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                {form.tipo === "PERSONA" ? (
-                                                    <User size={14} />
-                                                ) : (
-                                                    <Building2 size={14} />
-                                                )}
-                                                {form.tipo === "PERSONA"
-                                                    ? "Nombre completo"
-                                                    : "Nombre empresa"}
-                                                <span className="text-red-500 ml-0.5">*</span>
-                                            </span>
-                                        </label>
-
-                                        <input
-                                            ref={firstInputRef}
-                                            className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-offset-1 outline-none transition-all duration-200 ${errors.nombre && touched.nombre
-                                                ? "border-red-300 focus:ring-red-100 focus:border-red-400 bg-red-50/50"
-                                                : "border-gray-300 focus:ring-cyan-100 focus:border-cyan-400 bg-white"
-                                                } placeholder-gray-400`}
-                                            placeholder={
-                                                form.tipo === "PERSONA"
-                                                    ? "Ej: Juan Pérez López"
-                                                    : "Ej: Empresa SpA"
-                                            }
-                                            value={form.nombre}
-                                            onChange={(e) =>
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    nombre: e.target.value,
-                                                }))
-                                            }
-                                            onBlur={() => handleBlur("nombre")}
-                                            disabled={isSaving}
-                                            maxLength={100}
-                                        />
-
-                                        {errors.nombre && touched.nombre && (
-                                            <div className="flex items-center gap-1.5 mt-1.5">
-                                                <AlertCircle size={12} className="text-red-500 flex-shrink-0" />
-                                                <p className="text-red-500 text-xs font-medium">
-                                                    {errors.nombre}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* RUT */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                <Hash size={14} />
-                                                RUT
-                                                <span className="text-red-500 ml-0.5">*</span>
-                                            </span>
-                                        </label>
-
-                                        <input
-                                            className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-offset-1 outline-none transition-all duration-200 ${errors.rut && touched.rut
-                                                ? "border-red-300 focus:ring-red-100 focus:border-red-400 bg-red-50/50"
-                                                : "border-gray-300 focus:ring-cyan-100 focus:border-cyan-400 bg-white"
-                                                } placeholder-gray-400`}
-                                            placeholder="12.345.678-9"
-                                            value={formatRut(String(form.rut ?? ""))}
-                                            onChange={handleRutChange}
-                                            onBlur={() => handleBlur("rut")}
-                                            disabled={isSaving}
-                                        />
-
-                                        {errors.rut && touched.rut && (
-                                            <div className="flex items-center gap-1.5 mt-1.5">
-                                                <AlertCircle size={12} className="text-red-500 flex-shrink-0" />
-                                                <p className="text-red-500 text-xs font-medium">
-                                                    {errors.rut}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* CORREO */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                <Mail size={14} />
-                                                Correo electrónico
-                                            </span>
-                                        </label>
-
-                                        <input
-                                            type="email"
-                                            className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-offset-1 outline-none transition-all duration-200 ${errors.correo && touched.correo
-                                                ? "border-red-300 focus:ring-red-100 focus:border-red-400 bg-red-50/50"
-                                                : "border-gray-300 focus:ring-cyan-100 focus:border-cyan-400 bg-white"
-                                                } placeholder-gray-400`}
-                                            placeholder={
-                                                form.tipo === "PERSONA"
-                                                    ? "persona@correo.cl"
-                                                    : "contacto@empresa.cl"
-                                            }
-                                            value={String(form.correo ?? "")}
-                                            onChange={(e) =>
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    correo: e.target.value,
-                                                }))
-                                            }
-                                            onBlur={() => handleBlur("correo")}
-                                            disabled={isSaving}
-                                            maxLength={100}
-                                        />
-
-                                        {errors.correo && touched.correo && (
-                                            <div className="flex items-center gap-1.5 mt-1.5">
-                                                <AlertCircle size={12} className="text-red-500 flex-shrink-0" />
-                                                <p className="text-red-500 text-xs font-medium">
-                                                    {errors.correo}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* TELEFONO */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                <Phone size={14} />
-                                                Teléfono
-                                            </span>
-                                        </label>
-
-                                        <input
-                                            className={`w-full px-4 py-3 border rounded-xl focus:ring-2 outline-none transition-all duration-200 ${errors.telefono && touched.telefono
-                                                ? "border-red-300 focus:ring-red-100 focus:border-red-400 bg-red-50/50"
-                                                : "border-gray-300 focus:ring-cyan-100 focus:border-cyan-400 bg-white"
-                                                } placeholder-gray-400`}
-                                            placeholder="912345678"
-                                            value={String(form.telefono ?? "")}
-                                            onChange={handleTelefonoChange}
-                                            onBlur={() => handleBlur("telefono")}
-                                            disabled={isSaving}
-                                            maxLength={9}
-                                        />
-
-                                        {errors.telefono && touched.telefono && (
-                                            <div className="flex items-center gap-1.5 mt-1.5">
-                                                <AlertCircle size={12} className="text-red-500 flex-shrink-0" />
-                                                <p className="text-red-500 text-xs font-medium">
-                                                    {errors.telefono}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* DIRECCION */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                <MapPin size={14} />
-                                                Dirección
-                                            </span>
-                                        </label>
-
-                                        <input
-                                            className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-offset-1 outline-none transition-all duration-200 ${errors.direccion && touched.direccion
-                                                ? "border-red-300 focus:ring-red-100 focus:border-red-400 bg-red-50/50"
-                                                : "border-gray-300 focus:ring-cyan-100 focus:border-cyan-400 bg-white"
-                                                } placeholder-gray-400`}
-                                            placeholder="Calle, número, comuna, ciudad"
-                                            value={String(form.direccion ?? "")}
-                                            onChange={(e) =>
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    direccion: e.target.value,
-                                                }))
-                                            }
-                                            onBlur={() => handleBlur("direccion")}
-                                            disabled={isSaving}
-                                            maxLength={200}
-                                        />
-
-                                        {errors.direccion && touched.direccion && (
-                                            <div className="flex items-center gap-1.5 mt-1.5">
-                                                <AlertCircle size={12} className="text-red-500 flex-shrink-0" />
-                                                <p className="text-red-500 text-xs font-medium">
-                                                    {errors.direccion}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* ORIGEN */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                            <span className="flex items-center gap-1">
-                                                <Shield size={14} />
-                                                Origen
-                                            </span>
-                                        </label>
-
-                                        <div className="relative">
-                                            <select
-                                                className="w-full px-4 py-3.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-cyan-100 focus:border-cyan-400 outline-none transition-all duration-200 appearance-none bg-white cursor-pointer"
-                                                value={form.origen ?? "OTRO"}
-                                                onChange={(e) =>
-                                                    setForm((prev) => ({
-                                                        ...prev,
-                                                        origen: e.target.value as OrigenEntidad,
-                                                    }))
-                                                }
-                                                disabled={isSaving}
-                                            >
-                                                <option value="RIDS">RIDS</option>
-                                                <option value="ECONNET">ECONNET</option>
-                                                <option value="OTRO">Otro</option>
-                                            </select>
-
-                                            <ChevronRight className="absolute right-4 top-1/2 transform -translate-y-1/2 rotate-90 text-gray-400 w-4 h-4 pointer-events-none" />
-                                        </div>
-                                    </div>
-                                </div>
+                            Cancelar
+                        </button>
+                        <button type="submit" disabled={isSaving} className={econnetModalClases.botonGuardar}>
+                            {isSaving ? (
+                                <>
+                                    <Loader2 size={16} className="animate-spin" /> Guardando...
+                                </>
+                            ) : (
+                                <>
+                                    <CheckCircle2 size={16} /> Guardar {form.tipo === "PERSONA" ? "persona" : "empresa"}
+                                </>
+                            )}
+                        </button>
+                    </>
+                }
+            >
+                {modalError && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                        <div className="flex items-start gap-2">
+                            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+                            <div>
+                                <p className="font-semibold">No se pudo guardar la entidad</p>
+                                <p className="mt-0.5">{modalError}</p>
                             </div>
-
-                            <div className="px-6 py-4 border-t border-gray-100 bg-gradient-to-r from-gray-50/80 to-white/80 rounded-b-2xl">
-                                <div className="flex justify-end gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={handleClose}
-                                        className="px-5 py-2.5 text-gray-700 hover:bg-gray-100 rounded-xl transition-all duration-200 font-medium border border-gray-300 hover:border-gray-400 hover:shadow-sm disabled:opacity-50"
-                                        disabled={isSaving}
-                                    >
-                                        Cancelar
-                                    </button>
-
-                                    <button
-                                        type="submit"
-                                        className="px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-xl hover:from-cyan-600 hover:to-blue-600 transition-all duration-200 font-medium shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed group"
-                                        disabled={isSaving}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            {isSaving ? (
-                                                <>
-                                                    <Loader2 size={16} className="animate-spin" />
-                                                    <span>Guardando...</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <div className="p-0.5 bg-white/20 rounded-lg group-hover:bg-white/30 transition-colors">
-                                                        <CheckCircle2 size={16} className="text-white" />
-                                                    </div>
-                                                    <span>
-                                                        Guardar{" "}
-                                                        {form.tipo === "PERSONA"
-                                                            ? "persona"
-                                                            : "empresa"}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
+                        </div>
                     </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <EconnetCampo etiqueta="Tipo de entidad" obligatorio>
+                        <select
+                            className={econnetModalClases.campo}
+                            value={form.tipo}
+                            onChange={(e) => {
+                                const tipo = e.target.value as TipoEntidad;
+                                setForm((prev) => ({ ...prev, tipo, origen: prev.origen || "OTRO" }));
+                            }}
+                            disabled={isSaving}
+                        >
+                            <option value="EMPRESA">Empresa</option>
+                            <option value="PERSONA">Persona</option>
+                        </select>
+                    </EconnetCampo>
+
+                    <EconnetCampo etiqueta="Origen">
+                        <select
+                            className={econnetModalClases.campo}
+                            value={form.origen ?? "OTRO"}
+                            onChange={(e) =>
+                                setForm((prev) => ({ ...prev, origen: e.target.value as OrigenEntidad }))
+                            }
+                            disabled={isSaving}
+                        >
+                            <option value="RIDS">RIDS</option>
+                            <option value="ECONNET">ECONNET</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </EconnetCampo>
+
+                    <EconnetCampo
+                        etiqueta={form.tipo === "PERSONA" ? "Nombre completo" : "Nombre empresa"}
+                        obligatorio
+                        error={errorDe("nombre")}
+                        className="sm:col-span-2"
+                    >
+                        <input
+                            ref={firstInputRef}
+                            className={claseCampo("nombre")}
+                            placeholder={form.tipo === "PERSONA" ? "Ej: Juan Pérez López" : "Ej: Empresa SpA"}
+                            value={form.nombre}
+                            onChange={(e) => setForm((prev) => ({ ...prev, nombre: e.target.value }))}
+                            onBlur={() => handleBlur("nombre")}
+                            disabled={isSaving}
+                            maxLength={100}
+                        />
+                    </EconnetCampo>
+
+                    <EconnetCampo etiqueta="RUT" obligatorio error={errorDe("rut")}>
+                        <input
+                            className={claseCampo("rut")}
+                            placeholder="12.345.678-9"
+                            value={formatRut(String(form.rut ?? ""))}
+                            onChange={handleRutChange}
+                            onBlur={() => handleBlur("rut")}
+                            disabled={isSaving}
+                        />
+                    </EconnetCampo>
+
+                    <EconnetCampo etiqueta="Teléfono" error={errorDe("telefono")}>
+                        <input
+                            className={claseCampo("telefono")}
+                            placeholder="912345678"
+                            value={String(form.telefono ?? "")}
+                            onChange={handleTelefonoChange}
+                            onBlur={() => handleBlur("telefono")}
+                            disabled={isSaving}
+                            maxLength={9}
+                        />
+                    </EconnetCampo>
+
+                    <EconnetCampo etiqueta="Correo electrónico" error={errorDe("correo")} className="sm:col-span-2">
+                        <input
+                            type="email"
+                            className={claseCampo("correo")}
+                            placeholder={form.tipo === "PERSONA" ? "persona@correo.cl" : "contacto@empresa.cl"}
+                            value={String(form.correo ?? "")}
+                            onChange={(e) => setForm((prev) => ({ ...prev, correo: e.target.value }))}
+                            onBlur={() => handleBlur("correo")}
+                            disabled={isSaving}
+                            maxLength={100}
+                        />
+                    </EconnetCampo>
+
+                    <EconnetCampo etiqueta="Dirección" error={errorDe("direccion")} className="sm:col-span-2">
+                        <input
+                            className={claseCampo("direccion")}
+                            placeholder="Calle, número, comuna, ciudad"
+                            value={String(form.direccion ?? "")}
+                            onChange={(e) => setForm((prev) => ({ ...prev, direccion: e.target.value }))}
+                            onBlur={() => handleBlur("direccion")}
+                            disabled={isSaving}
+                            maxLength={200}
+                        />
+                    </EconnetCampo>
                 </div>
-            </div>
+            </EconnetModal>
         );
     }
 );
@@ -667,7 +462,7 @@ const ClientesPage: React.FC = () => {
                 params.origen = origenFiltro;
             }
 
-            const res = await http.get("/entidades", { params });
+            const res = await api.get("/entidades", { params });
 
             const lista = Array.isArray(res.data)
                 ? res.data
@@ -863,7 +658,7 @@ const ClientesPage: React.FC = () => {
         setIsSaving(true);
 
         try {
-            await http.post("/entidades", buildEntidadPayload(form));
+            await api.post("/entidades", buildEntidadPayload(form));
 
             setShowCreate(false);
             resetForm();
@@ -934,7 +729,7 @@ const ClientesPage: React.FC = () => {
         setIsSaving(true);
 
         try {
-            await http.put(`/entidades/${form.id}`, buildEntidadPayload(form));
+            await api.put(`/entidades/${form.id}`, buildEntidadPayload(form));
 
             setShowEdit(false);
             resetForm();
@@ -973,7 +768,7 @@ const ClientesPage: React.FC = () => {
             setIsSaving(true);
 
             try {
-                await http.delete(`/entidades/${cliente.id}`);
+                await api.delete(`/entidades/${cliente.id}`);
 
                 showNotification(
                     "success",
@@ -993,362 +788,184 @@ const ClientesPage: React.FC = () => {
         [loadClientes, showNotification]
     );
 
+    const abrirCrear = () => {
+        resetForm();
+        setModalError(null);
+        setShowCreate(true);
+    };
+
+    const desde = filtrados.length === 0 ? 0 : (pagina - 1) * itemsPorPagina + 1;
+    const hasta = Math.min(pagina * itemsPorPagina, filtrados.length);
+
     return (
         <>
-            <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50/30">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                    {/* NOTIFICACIÓN */}
-                    {notification && (
-                        <div
-                            className={`mb-8 p-4 rounded-xl border shadow-sm animate-fadeIn ${notification.type === "success"
-                                ? "bg-gradient-to-r from-green-50 to-emerald-50/80 border-green-200 text-green-800"
-                                : "bg-gradient-to-r from-red-50 to-rose-50/80 border-red-200 text-red-800"
-                                }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <div
-                                    className={`p-2 rounded-lg ${notification.type === "success"
-                                        ? "bg-green-100 text-green-600"
-                                        : "bg-red-100 text-red-600"
-                                        }`}
-                                >
-                                    {notification.type === "success" ? (
-                                        <CheckCircle2 size={20} />
-                                    ) : (
-                                        <AlertCircle size={20} />
-                                    )}
-                                </div>
-
-                                <div>
-                                    <p className="font-medium">{notification.message}</p>
-                                    <p className="text-sm opacity-80 mt-0.5">
-                                        {notification.type === "success"
-                                            ? "Operación completada correctamente"
-                                            : "Por favor, intenta nuevamente"}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* HEADER */}
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
-                        <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2.5 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-xl shadow-sm">
-                                    <Building2 className="w-6 h-6 text-white" />
-                                </div>
-
-                                <div>
-                                    <h1 className="text-3xl font-bold text-gray-900">
-                                        Entidades
-                                    </h1>
-                                    <p className="text-gray-600 mt-1">
-                                        Gestiona empresas y personas de Gestioo
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-3 mt-4">
-                                <div className="px-3 py-1.5 bg-cyan-50 text-cyan-700 rounded-lg text-sm font-medium border border-cyan-100">
-                                    <span className="font-bold">{clientes.length}</span>{" "}
-                                    entidade{clientes.length !== 1 ? "s" : ""} cargada
-                                    {clientes.length !== 1 ? "s" : ""}
-                                </div>
-
-                                <div className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium border border-blue-100">
-                                    {filtrados.length} visibles
-                                </div>
-
-                                <div className="px-3 py-1.5 bg-cyan-50 text-cyan-700 rounded-lg text-sm font-medium border border-cyan-100">
-                                    Empresas: <span className="font-bold">{totalEmpresas}</span>
-                                </div>
-
-                                <div className="px-3 py-1.5 bg-violet-50 text-violet-700 rounded-lg text-sm font-medium border border-violet-100">
-                                    Personas: <span className="font-bold">{totalPersonas}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <button
-                                onClick={() => {
-                                    resetForm();
-                                    setModalError(null);
-                                    setShowCreate(true);
-                                }}
-                                className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-xl hover:from-cyan-600 hover:to-blue-600 transition-all duration-200 font-medium shadow-sm hover:shadow group"
-                            >
-                                <div className="p-1 bg-white/20 rounded-lg group-hover:bg-white/30 transition-colors">
-                                    <Plus size={18} className="text-white" />
-                                </div>
-                                Nueva entidad
-                            </button>
-                        </div>
+            <EconnetPagina>
+                {/* NOTIFICACIÓN */}
+                {notification && (
+                    <div
+                        className={`mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${notification.type === "success"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-rose-200 bg-rose-50 text-rose-800"
+                            }`}
+                    >
+                        {notification.type === "success" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                        <span className="font-medium">{notification.message}</span>
                     </div>
+                )}
 
-                    {/* BUSCADOR / FILTROS */}
-                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px_220px] gap-4 mb-8">
-                        <div className="relative">
-                            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/5 to-blue-500/5 rounded-2xl blur-xl" />
+                <EconnetEncabezado
+                    icono={<Building2 size={20} />}
+                    titulo="Clientes"
+                    subtitulo="Empresas y personas de Gestioo."
+                    contadores={
+                        <>
+                            <EconnetContador valor={clientes.length} texto="cargadas" tono="cyan" />
+                            <EconnetContador valor={totalEmpresas} texto="empresas" />
+                            <EconnetContador valor={totalPersonas} texto="personas" />
+                        </>
+                    }
+                    acciones={
+                        <button onClick={abrirCrear} className={econnetClases.botonPrimario}>
+                            <Plus size={16} /> Nueva entidad
+                        </button>
+                    }
+                >
+                    <EconnetBuscador
+                        valor={inputValue}
+                        onCambiar={(texto) => {
+                            setInputValue(texto);
+                            debouncedSearch(texto);
+                            setPagina(1);
+                        }}
+                        placeholder="Buscar por nombre, RUT, correo, teléfono, dirección, tipo u origen..."
+                        icono={<Search size={16} />}
+                        resultado={inputValue ? `${filtrados.length} resultados` : undefined}
+                    />
 
-                            <div className="relative">
-                                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-
-                                <input
-                                    type="text"
-                                    placeholder="Buscar por nombre, RUT, correo, teléfono, dirección, tipo u origen..."
-                                    className="w-full pl-12 pr-4 py-3.5 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-cyan-100 focus:border-cyan-400 outline-none bg-white"
-                                    value={inputValue}
-                                    onChange={(e) => {
-                                        setInputValue(e.target.value);
-                                        debouncedSearch(e.target.value);
-                                        setPagina(1);
-                                    }}
-                                />
-
-                                <div className="hidden sm:block absolute right-3 top-1/2 transform -translate-y-1/2 text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-lg">
-                                    {inputValue
-                                        ? `${filtrados.length} resultados`
-                                        : "Escribe para buscar"}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="relative">
+                    <EconnetFiltros>
+                        <EconnetFiltro etiqueta="Filtrar por tipo">
                             <select
                                 value={tipoFiltro}
                                 onChange={(e) => {
                                     setTipoFiltro(e.target.value as TipoFiltroEntidad);
                                     setPagina(1);
                                 }}
-                                className="w-full px-4 py-3.5 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-cyan-100 focus:border-cyan-400 outline-none bg-white cursor-pointer appearance-none"
+                                className={econnetClases.input}
                             >
                                 <option value="TODOS">Empresas y personas</option>
                                 <option value="EMPRESA">Solo empresas</option>
                                 <option value="PERSONA">Solo personas</option>
                             </select>
+                        </EconnetFiltro>
 
-                            <ChevronRight className="absolute right-4 top-1/2 transform -translate-y-1/2 rotate-90 text-gray-400 w-4 h-4 pointer-events-none" />
-                        </div>
-
-                        <div className="relative">
+                        <EconnetFiltro etiqueta="Filtrar por origen">
                             <select
                                 value={origenFiltro}
                                 onChange={(e) => {
                                     setOrigenFiltro(e.target.value as OrigenFiltroEntidad);
                                     setPagina(1);
                                 }}
-                                className="w-full px-4 py-3.5 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-cyan-100 focus:border-cyan-400 outline-none bg-white cursor-pointer appearance-none"
+                                className={econnetClases.input}
                             >
                                 <option value="TODOS">Todos los orígenes</option>
                                 <option value="RIDS">RIDS</option>
                                 <option value="ECONNET">ECONNET</option>
                                 <option value="OTRO">Otro</option>
                             </select>
+                        </EconnetFiltro>
+                    </EconnetFiltros>
+                </EconnetEncabezado>
 
-                            <ChevronRight className="absolute right-4 top-1/2 transform -translate-y-1/2 rotate-90 text-gray-400 w-4 h-4 pointer-events-none" />
-                        </div>
-                    </div>
-
-                    {/* LISTA */}
-                    <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-200/80 overflow-hidden">
-                        {isLoading ? (
-                            <div className="py-16">
-                                <div className="flex flex-col items-center justify-center gap-4">
-                                    <div className="relative">
-                                        <div className="w-16 h-16 border-4 border-gray-200 rounded-full" />
-                                        <div className="absolute top-0 left-0 w-16 h-16 border-4 border-cyan-500 rounded-full border-t-transparent animate-spin" />
-                                    </div>
-
-                                    <div className="text-center">
-                                        <p className="text-gray-700 font-medium">
-                                            Cargando entidades
-                                        </p>
-                                        <p className="text-gray-500 text-sm mt-1">
-                                            Estamos obteniendo la información...
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : filtrados.length === 0 ? (
-                            <div className="py-16 text-center">
-                                <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-50 rounded-2xl mb-6 border border-gray-200">
-                                    <Building2 className="w-10 h-10 text-gray-400" />
-                                </div>
-
-                                <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                                    {query
-                                        ? "No se encontraron coincidencias"
-                                        : "No hay entidades registradas"}
-                                </h3>
-
-                                <p className="text-gray-600 max-w-md mx-auto mb-6">
-                                    {query
-                                        ? "No encontramos entidades que coincidan con tu búsqueda. Intenta con otros términos."
-                                        : "Comienza agregando una empresa o persona."}
-                                </p>
-
-                                {!query && (
-                                    <button
-                                        onClick={() => {
-                                            resetForm();
-                                            setModalError(null);
-                                            setShowCreate(true);
-                                        }}
-                                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-xl hover:from-cyan-600 hover:to-blue-600 transition-all duration-200 font-medium shadow-sm hover:shadow"
-                                    >
-                                        <Plus size={18} />
-                                        Agregar primera entidad
-                                    </button>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-gray-100/80">
-                                {paginados.map((c) => (
-                                    <div
-                                        key={c.id}
-                                        className="p-6 hover:bg-gradient-to-r hover:from-gray-50/80 hover:to-blue-50/30 transition-all duration-200 group"
-                                    >
-                                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                                            <div className="flex items-start gap-4 flex-1">
-                                                <div className="flex-shrink-0">
-                                                    <div
-                                                        className={`h-14 w-14 flex items-center justify-center rounded-xl shadow-sm group-hover:scale-105 transition-transform duration-200 ${c.tipo === "PERSONA"
-                                                            ? "bg-gradient-to-br from-violet-100 to-fuchsia-100 text-violet-700"
-                                                            : "bg-gradient-to-br from-cyan-100 to-blue-100 text-cyan-700"
-                                                            }`}
-                                                    >
-                                                        {c.tipo === "PERSONA" ? (
-                                                            <User size={22} />
-                                                        ) : (
-                                                            <Building2 size={22} />
-                                                        )}
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex flex-wrap items-center gap-3 mb-3">
-                                                        <h3 className="text-lg font-bold text-gray-900 group-hover:text-cyan-700 transition-colors break-words">
-                                                            {c.nombre}
-                                                        </h3>
-
-                                                        <span
-                                                            className={`px-3 py-1.5 text-xs font-semibold rounded-full border ${getTipoBadgeClass(
-                                                                c.tipo
-                                                            )}`}
-                                                        >
-                                                            {c.tipo === "PERSONA"
-                                                                ? "Persona"
-                                                                : "Empresa"}
-                                                        </span>
-
-                                                        <span
-                                                            className={`px-3 py-1.5 text-xs font-semibold rounded-full border ${getOrigenBadgeClass(
-                                                                c.origen
-                                                            )}`}
-                                                        >
-                                                            {c.origen || "OTRO"}
-                                                        </span>
-                                                    </div>
-
-                                                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm text-gray-600">
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <Hash size={15} className="text-gray-400 shrink-0" />
-                                                            <span className="truncate">
-                                                                {formatRut(String(c.rut ?? "")) || "Sin RUT"}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <Mail size={15} className="text-gray-400 shrink-0" />
-                                                            <span className="truncate">
-                                                                {c.correo || "Sin correo"}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <Phone size={15} className="text-gray-400 shrink-0" />
-                                                            <span className="truncate">
-                                                                {c.telefono || "Sin teléfono"}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <MapPin size={15} className="text-gray-400 shrink-0" />
-                                                            <span className="truncate">
-                                                                {c.direccion || "Sin dirección"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                <EconnetListado
+                    pie={
+                        !isLoading && filtrados.length > 0 ? (
+                            <EconnetPaginacion
+                                pagina={pagina}
+                                totalPaginas={Math.max(totalPaginas, 1)}
+                                onCambiar={setPagina}
+                                resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} entidades`}
+                            />
+                        ) : undefined
+                    }
+                >
+                    {isLoading ? (
+                        <EconnetVacio texto="Cargando entidades…" />
+                    ) : filtrados.length === 0 ? (
+                        <EconnetVacio
+                            texto={query ? "No se encontraron entidades con esa búsqueda." : "No hay entidades registradas."}
+                        />
+                    ) : (
+                        <div className="divide-y divide-cyan-100">
+                            {paginados.map((c) => (
+                                <div key={c.id} className="px-4 py-4 transition hover:bg-cyan-50 sm:px-6">
+                                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                                            <div
+                                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${c.tipo === "PERSONA"
+                                                    ? "border-violet-200 bg-violet-50 text-violet-600"
+                                                    : "border-cyan-200 bg-cyan-50 text-cyan-600"
+                                                    }`}
+                                            >
+                                                {c.tipo === "PERSONA" ? <User size={18} /> : <Building2 size={18} />}
                                             </div>
 
-                                            <div className="flex items-center gap-2 lg:shrink-0">
-                                                <button
-                                                    onClick={() => openEdit(c)}
-                                                    className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100 transition"
-                                                    disabled={isSaving}
-                                                >
-                                                    <Pencil size={16} />
-                                                    Editar
-                                                </button>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="mb-2 flex flex-wrap items-center gap-2">
+                                                    <h3 className="break-words text-sm font-semibold text-slate-900">{c.nombre}</h3>
+                                                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getTipoBadgeClass(c.tipo)}`}>
+                                                        {c.tipo === "PERSONA" ? "Persona" : "Empresa"}
+                                                    </span>
+                                                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrigenBadgeClass(c.origen)}`}>
+                                                        {c.origen || "OTRO"}
+                                                    </span>
+                                                </div>
 
-                                                <button
-                                                    onClick={() => handleDelete(c)}
-                                                    className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition"
-                                                    disabled={isSaving}
-                                                >
-                                                    <Trash2 size={16} />
-                                                    Eliminar
-                                                </button>
+                                                <div className="grid grid-cols-1 gap-2 text-sm text-slate-600 sm:grid-cols-2 xl:grid-cols-4">
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <Hash size={14} className="shrink-0 text-slate-400" />
+                                                        <span className="truncate">{formatRut(String(c.rut ?? "")) || "Sin RUT"}</span>
+                                                    </div>
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <Mail size={14} className="shrink-0 text-slate-400" />
+                                                        <span className="truncate">{c.correo || "Sin correo"}</span>
+                                                    </div>
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <Phone size={14} className="shrink-0 text-slate-400" />
+                                                        <span className="truncate">{c.telefono || "Sin teléfono"}</span>
+                                                    </div>
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <MapPin size={14} className="shrink-0 text-slate-400" />
+                                                        <span className="truncate" title={c.direccion || ""}>{c.direccion || "Sin dirección"}</span>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
+
+                                        <div className="flex items-center gap-0.5 lg:shrink-0">
+                                            <button
+                                                onClick={() => openEdit(c)}
+                                                disabled={isSaving}
+                                                className={`${econnetClases.botonIcono} text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700`}
+                                                title="Editar"
+                                            >
+                                                <Pencil size={16} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(c)}
+                                                disabled={isSaving}
+                                                className={`${econnetClases.botonIcono} text-red-600 hover:bg-red-50 hover:text-red-700`}
+                                                title="Eliminar"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
                                     </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* PAGINACIÓN */}
-                        {!isLoading && filtrados.length > 0 && (
-                            <div className="px-6 py-4 bg-gray-50/80 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                <div className="text-sm text-gray-600">
-                                    Página{" "}
-                                    <span className="font-semibold text-gray-900">
-                                        {pagina}
-                                    </span>{" "}
-                                    de{" "}
-                                    <span className="font-semibold text-gray-900">
-                                        {Math.max(totalPaginas, 1)}
-                                    </span>
                                 </div>
-
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setPagina((p) => Math.max(1, p - 1))}
-                                        disabled={pagina <= 1}
-                                        className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        Anterior
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setPagina((p) => Math.min(totalPaginas, p + 1))
-                                        }
-                                        disabled={pagina >= totalPaginas}
-                                        className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        Siguiente
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
+                            ))}
+                        </div>
+                    )}
+                </EconnetListado>
+            </EconnetPagina>
 
             {/* MODAL CREAR */}
             <Modal

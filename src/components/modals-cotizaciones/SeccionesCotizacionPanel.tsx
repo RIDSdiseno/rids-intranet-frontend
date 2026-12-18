@@ -1,5 +1,5 @@
 // src/components/modals-cotizaciones/SeccionesCotizacionPanel.tsx
-// Panel de secciones (mismo diseño que en «Crear cotización»), usado al editar.
+// Panel de secciones, compartido por «Nueva cotización» y «Editar cotización».
 // `null` representa el grupo «General (sin título)» de cotizaciones antiguas.
 import React from "react";
 import { DeleteOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
@@ -18,6 +18,8 @@ interface Props {
     onEliminar: (seccionId: number) => void;
     onActualizar: (seccionId: number, campo: "nombre" | "descripcion", valor: string) => void;
     puedeEliminar: (seccionId: number) => boolean;
+    /** Clases extra del contenedor (márgenes según el modal) */
+    className?: string;
 }
 
 const SeccionesCotizacionPanel: React.FC<Props> = ({
@@ -31,6 +33,7 @@ const SeccionesCotizacionPanel: React.FC<Props> = ({
     onEliminar,
     onActualizar,
     puedeEliminar,
+    className = "mb-6",
 }) => {
     const activa = secciones.find((s) => s.id === seccionActiva) ?? null;
 
@@ -77,7 +80,7 @@ const SeccionesCotizacionPanel: React.FC<Props> = ({
     };
 
     return (
-        <div className="border border-cyan-200 rounded-2xl p-4 bg-white mb-6">
+        <div className={`border border-cyan-200 rounded-2xl p-4 bg-white ${className}`}>
             <div className="flex justify-between items-center mb-4">
                 <div className="flex items-center gap-2">
                     <FileTextOutlined className="text-cyan-600" />
@@ -126,6 +129,20 @@ const SeccionesCotizacionPanel: React.FC<Props> = ({
                             placeholder="Descripción breve de la sección..."
                         />
                     </div>
+                </div>
+            ) : !mostrarGeneral && secciones.length === 0 ? (
+                <div className="text-center py-8 text-slate-500 border-2 border-dashed border-slate-200 rounded-xl">
+                    <FileTextOutlined className="text-4xl mb-2 opacity-50" />
+                    <p>No hay secciones creadas</p>
+                    <p className="text-sm">Agrega secciones para organizar tu cotización</p>
+                    <button
+                        type="button"
+                        onClick={onAgregar}
+                        className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm hover:bg-cyan-700 transition"
+                    >
+                        <PlusOutlined />
+                        Crear Primera Sección
+                    </button>
                 </div>
             ) : (
                 mostrarGeneral && (

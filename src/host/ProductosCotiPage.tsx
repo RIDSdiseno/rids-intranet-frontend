@@ -1,4 +1,5 @@
 // src/host/ProductosCotiPage.tsx
+// Diseño: kit ECONNET (components/econnet-ui), mismo estilo que Cotizaciones.
 import React, {
     useEffect,
     useState,
@@ -11,11 +12,6 @@ import {
     Package,
     Search,
     X,
-    Tag,
-    DollarSign,
-    Percent,
-    Box,
-    Hash,
     AlertCircle,
     CheckCircle2,
     Eye,
@@ -28,6 +24,18 @@ import { http } from "../service/http";
 import NewProducto from "../components/modals-cotizaciones/NewProducto";
 import EditProductoModal from "../components/modals-cotizaciones/EditProducto";
 import type { ProductoForm } from "../components/modals-cotizaciones/types";
+import {
+    EconnetPagina,
+    EconnetEncabezado,
+    EconnetContador,
+    EconnetBuscador,
+    EconnetFiltros,
+    EconnetFiltro,
+    EconnetListado,
+    EconnetVacio,
+    EconnetPaginacion,
+    econnetClases,
+} from "../components/econnet-ui/EconnetUI";
 
 interface Producto {
     id: number;
@@ -583,740 +591,245 @@ const ProductosPage: React.FC = () => {
         }
     };
 
-    // función para cambiar el estado del producto (disponible/agotado)
+    const accionesFila = (p: Producto) => (
+        <div className="flex items-center gap-0.5">
+            <button
+                onClick={() => openView(p)}
+                className={`${econnetClases.botonIcono} text-blue-600 hover:bg-blue-50 hover:text-blue-700`}
+                title="Ver detalles"
+            >
+                <Eye size={16} />
+            </button>
+            <button
+                onClick={() => openEdit(p)}
+                className={`${econnetClases.botonIcono} text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700`}
+                title="Editar"
+            >
+                <Pencil size={16} />
+            </button>
+            <button
+                onClick={() => handleToggleActivo(p)}
+                className={`${econnetClases.botonIcono} ${p.activo === false ? "text-green-600 hover:bg-green-50 hover:text-green-700" : "text-amber-600 hover:bg-amber-50 hover:text-amber-700"}`}
+                title={p.activo === false ? "Reactivar" : "Desactivar"}
+            >
+                {p.activo === false ? <RotateCcw size={16} /> : <Power size={16} />}
+            </button>
+            <button
+                onClick={() => handleDelete(p)}
+                className={`${econnetClases.botonIcono} text-red-600 hover:bg-red-50 hover:text-red-700`}
+                title="Eliminar"
+            >
+                <TrashIcon />
+            </button>
+        </div>
+    );
+
+    const nombreConEstado = (p: Producto) => (
+        <div className="text-sm font-semibold text-slate-900 break-words">
+            {p.nombre}
+            {p.activo === false && (
+                <span className="ml-2 inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 align-middle text-xs font-medium text-slate-600">
+                    Inactivo
+                </span>
+            )}
+        </div>
+    );
+
+    const etiquetaStock = (p: Producto) => {
+        const color = getEstadoColor(p.stock);
+        return (
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-sm font-semibold text-slate-900">{p.stock}</span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${color.bg} ${color.text} ${color.border}`}>
+                    {p.stock > 0 ? "Disponible" : "Agotado"}
+                </span>
+            </span>
+        );
+    };
+
+    const venta = (p: Producto) => Number(p.precioTotal || p.precio);
+    const desde = filtrados.length === 0 ? 0 : (pagina - 1) * itemsPorPagina + 1;
+    const hasta = Math.min(pagina * itemsPorPagina, filtrados.length);
+
     return (
         <>
-            <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-cyan-50/30">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                    {/* NOTIFICACIÓN */}
-                    {notification && (
-                        <div
-                            className={`mb-8 p-4 rounded-xl border shadow-sm animate-fadeIn ${notification.type === "success"
-                                ? "bg-gradient-to-r from-green-50 to-emerald-50/80 border-green-200 text-green-800"
-                                : "bg-gradient-to-r from-red-50 to-rose-50/80 border-red-200 text-red-800"
-                                }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <div
-                                    className={`p-2 rounded-lg ${notification.type === "success"
-                                        ? "bg-green-100 text-green-600"
-                                        : "bg-red-100 text-red-600"
-                                        }`}
-                                >
-                                    {notification.type === "success" ? (
-                                        <CheckCircle2 size={20} />
-                                    ) : (
-                                        <AlertCircle size={20} />
-                                    )}
-                                </div>
-                                <div>
-                                    <p className="font-medium">
-                                        {notification.message}
-                                    </p>
-                                    <p className="text-sm opacity-80 mt-0.5">
-                                        {notification.type === "success"
-                                            ? "Operación completada correctamente"
-                                            : "Por favor, intenta nuevamente"}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* HEADER PRINCIPAL */}
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
-                        <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2.5 bg-gradient-to-br from-cyan-600 to-cyan-700 rounded-xl shadow-sm">
-                                    <Package className="w-6 h-6 text-white" />
-                                </div>
-                                <div>
-                                    <h1 className="text-3xl font-bold text-slate-900">
-                                        Productos
-                                    </h1>
-                                    <p className="text-slate-600 mt-1">
-                                        Gestión de inventario y precios
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* ESTADÍSTICAS */}
-                            <div className="flex flex-wrap items-center gap-4 mt-4">
-                                <div className="px-3 py-1.5 bg-cyan-50 text-cyan-700 rounded-lg text-sm font-medium border border-cyan-200">
-                                    <span className="font-bold">
-                                        {activos.length}
-                                    </span>{" "}
-                                    productos activos
-                                </div>
-                                <div className="px-3 py-1.5 bg-slate-50 text-slate-600 rounded-lg text-sm font-medium border border-slate-200">
-                                    <span className="font-bold">
-                                        {productos.length - activos.length}
-                                    </span>{" "}
-                                    inactivos
-                                </div>
-                                <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-sm font-medium border border-green-200">
-                                    <span className="font-bold">
-                                        {activos.filter((p) => p.stock > 0).length}
-                                    </span>{" "}
-                                    disponibles
-                                </div>
-                                <div className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium border border-blue-200">
-                                    <span className="font-bold">
-                                        {activos.reduce(
-                                            (acc, p) => acc + p.stock,
-                                            0
-                                        )}
-                                    </span>{" "}
-                                    en stock
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* ACCIONES + FILTRO */}
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <button
-                                onClick={openCreate}
-                                className="inline-flex items-center gap-2 px-5 py-3 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 transition-all duration-200 font-medium shadow-sm hover:shadow group"
-                            >
-                                <div className="p-1 bg-white/20 rounded-lg group-hover:bg-white/30 transition-colors">
-                                    <Plus size={18} className="text-white" />
-                                </div>
-                                Nuevo Producto
-                            </button>
-                        </div>
+            <EconnetPagina>
+                {/* NOTIFICACIÓN */}
+                {notification && (
+                    <div
+                        className={`mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${notification.type === "success"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-rose-200 bg-rose-50 text-rose-800"
+                            }`}
+                    >
+                        {notification.type === "success" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                        <span className="font-medium">{notification.message}</span>
                     </div>
+                )}
 
-                    {/* FILTRO CATEGORÍA */}
-                    <div className="mb-4 flex flex-col sm:flex-row gap-3 sm:items-center">
-                        <div className="max-w-xs w-full">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Filtrar por categoría
-                            </label>
+                <EconnetEncabezado
+                    icono={<Package size={20} />}
+                    titulo="Productos"
+                    subtitulo="Gestión de inventario y precios."
+                    contadores={
+                        <>
+                            <EconnetContador valor={activos.length} texto="activos" tono="cyan" />
+                            <EconnetContador valor={productos.length - activos.length} texto="inactivos" />
+                            <EconnetContador valor={activos.filter((p) => p.stock > 0).length} texto="disponibles" tono="verde" />
+                            <EconnetContador valor={activos.reduce((acc, p) => acc + p.stock, 0)} texto="en stock" tono="azul" />
+                        </>
+                    }
+                    acciones={
+                        <button onClick={openCreate} className={econnetClases.botonPrimario}>
+                            <Plus size={16} /> Nuevo producto
+                        </button>
+                    }
+                >
+                    <EconnetBuscador
+                        onCambiar={(texto) => {
+                            debouncedSearch(texto);
+                            setPagina(1);
+                        }}
+                        placeholder="Buscar productos por nombre, categoría, código o descripción..."
+                        icono={<Search size={16} />}
+                        resultado={query ? `${filtrados.length} resultados` : undefined}
+                    />
+
+                    <EconnetFiltros>
+                        <EconnetFiltro etiqueta="Filtrar por categoría">
                             <select
                                 value={categoriaFiltro}
                                 onChange={(e) => {
                                     setCategoriaFiltro(e.target.value);
                                     setPagina(1);
                                 }}
-                                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-sm"
+                                className={econnetClases.input}
                             >
                                 {categoriasDisponibles.map((cat) => (
                                     <option key={cat} value={cat}>
-                                        {cat}
+                                        {cat === "Todas" ? "Todas las categorías" : cat}
                                     </option>
                                 ))}
                             </select>
-                        </div>
+                        </EconnetFiltro>
 
-                        <div className="max-w-xs w-full">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Estado
-                            </label>
+                        <EconnetFiltro etiqueta="Filtrar por estado">
                             <select
                                 value={estadoFiltro}
                                 onChange={(e) => {
                                     setEstadoFiltro(e.target.value as "activos" | "inactivos" | "todos");
                                     setPagina(1);
                                 }}
-                                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-sm"
+                                className={econnetClases.input}
                             >
                                 <option value="activos">Activos</option>
                                 <option value="inactivos">Inactivos</option>
                                 <option value="todos">Todos</option>
                             </select>
-                        </div>
-                    </div>
+                        </EconnetFiltro>
+                    </EconnetFiltros>
+                </EconnetEncabezado>
 
-                    {/* BUSCADOR */}
-                    <div className="relative max-w-2xl mb-8">
-                        <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/5 to-cyan-500/5 rounded-2xl blur-xl" />
-                        <div className="relative">
-                            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
-                            <input
-                                type="text"
-                                placeholder="Buscar productos por nombre, categoría, código o descripción..."
-                                className="w-full pl-12 pr-4 py-3.5 bg-white/90 border border-slate-300/80 rounded-2xl focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 outline-none transition-all duration-200 shadow-sm hover:shadow backdrop-blur-sm placeholder-slate-500"
-                                defaultValue={query}
-                                onChange={(e) => {
-                                    debouncedSearch(e.target.value);
-                                    setPagina(1);
-                                }}
-                            />
-                            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">
-                                {query
-                                    ? `${filtrados.length} resultados`
-                                    : "Escribe para buscar"}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* CONTENEDOR PRINCIPAL */}
-                    <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
-                        {isLoading ? (
-                            <div className="py-16">
-                                <div className="flex flex-col items-center justify-center gap-4">
-                                    <div className="relative">
-                                        <div className="w-16 h-16 border-4 border-slate-200 rounded-full"></div>
-                                        <div className="absolute top-0 left-0 w-16 h-16 border-4 border-cyan-500 rounded-full border-t-transparent animate-spin"></div>
-                                    </div>
-                                    <div className="text-center">
-                                        <p className="text-slate-700 font-medium">
-                                            Cargando productos
-                                        </p>
-                                        <p className="text-slate-500 text-sm mt-1">
-                                            Obteniendo información del inventario...
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : filtrados.length === 0 ? (
-                            <div className="py-16 text-center">
-                                <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-slate-100 to-slate-50 rounded-2xl mb-6 border border-slate-200">
-                                    <Package className="w-10 h-10 text-slate-400" />
-                                </div>
-                                <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                                    {query
-                                        ? "No se encontraron productos"
-                                        : "No hay productos registrados"}
-                                </h3>
-                                <p className="text-slate-600 max-w-md mx-auto mb-6">
-                                    {query
-                                        ? "No encontramos productos que coincidan con tu búsqueda. Intenta con otros términos."
-                                        : "Comienza agregando tu primer producto al inventario."}
-                                </p>
-                                {!query && (
-                                    <button
-                                        onClick={openCreate}
-                                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 transition-all duration-200 font-medium shadow-sm hover:shadow"
-                                    >
-                                        <Plus size={18} />
-                                        Agregar primer producto
-                                    </button>
-                                )}
-                            </div>
-                        ) : (
-                            <>
-                                {/* TABLA DESKTOP */}
-                                <div className="hidden lg:block overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead className="bg-gradient-to-r from-slate-50 to-slate-100/80 border-b border-slate-200/80">
-                                            <tr>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <Hash size={14} />
-                                                        Código
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <Package size={14} />
-                                                        Producto
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <Tag size={14} />
-                                                        Categoría
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <DollarSign size={14} />
-                                                        Costo / Venta
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <Percent size={14} />
-                                                        Ganancia
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <Box size={14} />
-                                                        Stock
-                                                    </div>
-                                                </th>
-                                                <th className="px-3 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider whitespace-nowrap">
-                                                    Acciones
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100/80">
-                                            {paginados.map((p) => {
-                                                const estadoColor = getEstadoColor(p.stock);
-                                                const gananciaColor = getGananciaColor(
-                                                    p.porcGanancia
-                                                );
-                                                return (
-                                                    <tr
-                                                        key={p.id}
-                                                        className="hover:bg-gradient-to-r hover:from-slate-50/80 hover:to-cyan-50/30 transition-all duration-200"
-                                                    >
-                                                        <td className="px-6 py-4 whitespace-nowrap">
-                                                            <div className="text-sm font-medium text-slate-900 font-mono">
-                                                                {p.serie}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="flex items-center gap-3">
-                                                                {p.imagen && (
-                                                                    <img
-                                                                        src={p.imagen}
-                                                                        className="w-10 h-10 object-cover rounded-lg border"
-                                                                    />
-                                                                )}
-                                                                <div>
-                                                                    <div className="text-sm font-semibold text-slate-900">
-                                                                        {p.nombre}
-                                                                        {p.activo === false && (<span className="ml-2 inline-block px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200 align-middle">Inactivo</span>)}
-                                                                    </div>
-                                                                    {p.descripcion && (
-                                                                        <div className="text-xs text-slate-500 truncate max-w-xs">
-                                                                            {p.descripcion}
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <span className="px-3 py-1 text-xs font-medium bg-slate-100 text-slate-800 rounded-full border border-slate-200">
-                                                                {p.categoria}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="space-y-1">
-                                                                <div className="text-sm text-slate-600">
-                                                                    <span className="font-medium">
-                                                                        Costo:{" "}
-                                                                    </span>
-                                                                    <span className="font-mono">
-                                                                        $
-                                                                        {p.precio.toLocaleString(
-                                                                            "es-CL"
-                                                                        )}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="text-sm text-slate-800">
-                                                                    <span className="font-medium">
-                                                                        Venta:{" "}
-                                                                    </span>
-                                                                    <span className="font-mono font-semibold">
-                                                                        $
-                                                                        {Number(
-                                                                            p.precioTotal ||
-                                                                            p.precio
-                                                                        ).toLocaleString(
-                                                                            "es-CL"
-                                                                        )}
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <div
-                                                                className={`text-sm font-semibold ${gananciaColor}`}
-                                                            >
-                                                                {p.porcGanancia
-                                                                    ? `${p.porcGanancia}%`
-                                                                    : "0%"}
-                                                            </div>
-                                                            <div className="text-xs text-slate-500">
-                                                                $
-                                                                {(
-                                                                    (p.precioTotal ||
-                                                                        p.precio) -
-                                                                    p.precio
-                                                                ).toLocaleString("es-CL")}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="flex flex-col gap-1">
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="text-sm font-semibold text-slate-900">
-                                                                        {p.stock}
-                                                                    </span>
-                                                                    <span
-                                                                        className={`px-2 py-0.5 text-xs font-medium rounded-full ${estadoColor.bg} ${estadoColor.text} ${estadoColor.border}`}
-                                                                    >
-                                                                        {p.stock > 0
-                                                                            ? "Disponible"
-                                                                            : "Agotado"}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="w-full bg-slate-200 rounded-full h-1.5">
-                                                                    <div
-                                                                        className={`h-1.5 rounded-full ${p.stock > 50
-                                                                            ? "bg-green-500"
-                                                                            : p.stock > 10
-                                                                                ? "bg-cyan-500"
-                                                                                : p.stock > 0
-                                                                                    ? "bg-yellow-500"
-                                                                                    : "bg-red-500"
-                                                                            }`}
-                                                                        style={{
-                                                                            width: `${Math.min(
-                                                                                p.stock,
-                                                                                100
-                                                                            )}%`,
-                                                                        }}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-3 py-4 whitespace-nowrap">
-                                                            <div className="flex items-center gap-1">
-                                                                <button
-                                                                    onClick={() => openView(p)}
-                                                                    className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
-                                                                    title="Ver detalles"
-                                                                >
-                                                                    <Eye size={18} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => openEdit(p)}
-                                                                    className="p-2 text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50 rounded-lg transition-colors"
-                                                                    title="Editar"
-                                                                >
-                                                                    <Pencil size={18} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => handleToggleActivo(p)}
-                                                                    className={`p-2 rounded-lg transition-colors ${p.activo === false ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-amber-600 hover:text-amber-700 hover:bg-amber-50"}`}
-                                                                    title={p.activo === false ? "Reactivar" : "Desactivar"}
-                                                                >
-                                                                    {p.activo === false ? <RotateCcw size={18} /> : <Power size={18} />}
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => handleDelete(p)}
-                                                                    className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-                                                                    title="Eliminar"
-                                                                >
-                                                                    <TrashIcon />
-                                                                </button>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* CARDS MÓVIL */}
-                                <div className="lg:hidden divide-y divide-slate-100/80">
-                                    {paginados.map((p) => {
-                                        const estadoColor = getEstadoColor(p.stock);
-                                        const gananciaColor = getGananciaColor(
-                                            p.porcGanancia
-                                        );
-                                        return (
-                                            <div
-                                                key={p.id}
-                                                className="p-6 hover:bg-gradient-to-r hover:from-slate-50/80 hover:to-cyan-50/30 transition-all duration-200"
-                                            >
-                                                <div className="space-y-4">
-                                                    {/* HEADER CARD */}
-                                                    <div className="flex items-start justify-between">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="h-12 w-12 flex items-center justify-center bg-gradient-to-br from-cyan-50 to-cyan-100 text-cyan-700 rounded-xl shadow-sm">
-                                                                <Package size={20} />
-                                                            </div>
-                                                            <div>
-                                                                <h3 className="font-semibold text-slate-900">
-                                                                    {p.nombre}
-                                                                    {p.activo === false && (<span className="ml-2 inline-block px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200 align-middle">Inactivo</span>)}
-                                                                </h3>
-                                                                <div className="text-sm text-slate-600 font-mono">
-                                                                    {p.serie}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <span
-                                                            className={`px-3 py-1 text-xs font-medium rounded-full ${estadoColor.bg} ${estadoColor.text} ${estadoColor.border}`}
-                                                        >
-                                                            {p.stock > 0
-                                                                ? "Disponible"
-                                                                : "Agotado"}
-                                                        </span>
-                                                    </div>
-
-                                                    {/* INFO */}
-                                                    <div className="grid grid-cols-2 gap-4">
-                                                        <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-                                                            <div className="text-xs text-slate-500 font-medium">
-                                                                Categoría
-                                                            </div>
-                                                            <div className="text-sm text-slate-800">
-                                                                {p.categoria}
-                                                            </div>
-                                                        </div>
-                                                        <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-                                                            <div className="text-xs text-slate-500 font-medium">
-                                                                Stock
-                                                            </div>
-                                                            <div className="text-sm font-semibold text-slate-800">
-                                                                {p.stock} unidades
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* PRECIOS */}
-                                                    <div className="grid grid-cols-2 gap-4">
-                                                        <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-                                                            <div className="text-xs text-slate-500 font-medium">
-                                                                Costo
-                                                            </div>
-                                                            <div className="text-sm font-mono text-slate-800">
-                                                                $
-                                                                {p.precio.toLocaleString(
-                                                                    "es-CL"
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                        <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-                                                            <div className="text-xs text-slate-500 font-medium">
-                                                                Venta
-                                                            </div>
-                                                            <div className="text-sm font-mono font-semibold text-slate-800">
-                                                                $
-                                                                {Number(
-                                                                    p.precioTotal ||
-                                                                    p.precio
-                                                                ).toLocaleString(
-                                                                    "es-CL"
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* GANANCIA */}
-                                                    <div className="p-3 bg-gradient-to-r from-slate-50/80 to-cyan-50/30 rounded-lg border border-slate-200/60">
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="text-sm font-medium text-slate-700">
-                                                                Ganancia
-                                                            </div>
-                                                            <div
-                                                                className={`text-sm font-bold ${gananciaColor}`}
-                                                            >
-                                                                {p.porcGanancia
-                                                                    ? `${p.porcGanancia}%`
-                                                                    : "0%"}
-                                                            </div>
-                                                        </div>
-                                                        <div className="text-xs text-slate-500 mt-1">
-                                                            $
-                                                            {(
-                                                                (p.precioTotal ||
-                                                                    p.precio) -
-                                                                p.precio
-                                                            ).toLocaleString("es-CL")}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* ACCIONES */}
-                                                    <div className="flex gap-2 pt-2">
-                                                        <button
-                                                            onClick={() => openView(p)}
-                                                            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 rounded-xl hover:bg-blue-100 transition-all duration-200 font-medium border border-blue-200 hover:border-blue-300"
-                                                        >
-                                                            <Eye size={16} />
-                                                            Ver
-                                                        </button>
-                                                        <button
-                                                            onClick={() => openEdit(p)}
-                                                            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-cyan-50 text-cyan-700 rounded-xl hover:bg-cyan-100 transition-all duration-200 font-medium border border-cyan-200 hover:border-cyan-300"
-                                                        >
-                                                            <Pencil size={16} />
-                                                            Editar
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleToggleActivo(p)}
-                                                            title={p.activo === false ? "Reactivar" : "Desactivar"}
-                                                            className={`flex-0 inline-flex items-center justify-center px-3 py-2.5 rounded-xl transition-all duration-200 font-medium border ${p.activo === false ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100" : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"}`}
-                                                        >
-                                                            {p.activo === false ? <RotateCcw size={16} /> : <Power size={16} />}
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleDelete(p)}
-                                                            className="flex-0 inline-flex items-center justify-center px-3 py-2.5 bg-red-50 text-red-700 rounded-xl hover:bg-red-100 transition-all duration-200 font-medium border border-red-200 hover:border-red-300"
-                                                        >
-                                                            <TrashIcon />
-                                                        </button>
-                                                    </div>
-                                                </div>
+                <EconnetListado
+                    pie={
+                        <EconnetPaginacion
+                            pagina={pagina}
+                            totalPaginas={Math.max(1, totalPaginas)}
+                            onCambiar={setPagina}
+                            resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} productos`}
+                        />
+                    }
+                >
+                    {isLoading ? (
+                        <EconnetVacio texto="Cargando productos…" />
+                    ) : filtrados.length === 0 ? (
+                        <EconnetVacio
+                            texto={query ? "No se encontraron productos con esa búsqueda." : "No hay productos con estos filtros."}
+                        />
+                    ) : (
+                        <>
+                            {/* MÓVIL */}
+                            <div className="divide-y divide-cyan-100 md:hidden">
+                                {paginados.map((p) => (
+                                    <div key={p.id} className={`px-4 py-4 ${p.activo === false ? "opacity-70" : ""}`}>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                {nombreConEstado(p)}
+                                                <div className="mt-0.5 font-mono text-xs text-slate-500">{p.serie}</div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-
-                    {/* PAGINACIÓN */}
-                    {totalPaginas > 1 && (
-                        <div className="mt-8 pt-6 border-t border-slate-200/80">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                                {/* Info página */}
-                                <div className="text-sm text-slate-600 bg-white/80 backdrop-blur-sm px-4 py-3 rounded-xl border border-slate-200/80">
-                                    Mostrando{" "}
-                                    <span className="font-medium text-cyan-600">
-                                        {(pagina - 1) * itemsPorPagina + 1}
-                                    </span>{" "}
-                                    -{" "}
-                                    <span className="font-medium text-cyan-600">
-                                        {Math.min(
-                                            pagina * itemsPorPagina,
-                                            filtrados.length
-                                        )}
-                                    </span>{" "}
-                                    de{" "}
-                                    <span className="font-medium">
-                                        {filtrados.length}
-                                    </span>{" "}
-                                    productos • Página{" "}
-                                    <span className="font-medium text-cyan-600">
-                                        {pagina}
-                                    </span>{" "}
-                                    de{" "}
-                                    <span className="font-medium">
-                                        {totalPaginas}
-                                    </span>
-                                </div>
-
-                                {/* Controles paginación */}
-                                <div className="flex items-center gap-2">
-                                    {/* Primera */}
-                                    <button
-                                        className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 ${pagina === 1
-                                            ? "text-slate-400 cursor-not-allowed bg-slate-100/50"
-                                            : "text-slate-700 hover:bg-slate-100 hover:text-cyan-600 border border-slate-300/80 hover:border-cyan-300"
-                                            }`}
-                                        disabled={pagina === 1}
-                                        onClick={() => setPagina(1)}
-                                    >
-                                        <span className="text-lg font-bold">«</span>
-                                    </button>
-
-                                    {/* Anterior */}
-                                    <button
-                                        className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 ${pagina === 1
-                                            ? "text-slate-400 cursor-not-allowed bg-slate-100/50"
-                                            : "text-slate-700 hover:bg-slate-100 hover:text-cyan-600 border border-slate-300/80 hover:border-cyan-300"
-                                            }`}
-                                        disabled={pagina === 1}
-                                        onClick={() =>
-                                            setPagina((p) => Math.max(1, p - 1))
-                                        }
-                                    >
-                                        <span className="text-lg">‹</span>
-                                    </button>
-
-                                    {/* Números */}
-                                    <div className="flex items-center gap-1.5 mx-2">
-                                        {(() => {
-                                            const pages: number[] = [];
-                                            const maxVisible = 5;
-
-                                            if (totalPaginas <= maxVisible) {
-                                                for (
-                                                    let i = 1;
-                                                    i <= totalPaginas;
-                                                    i++
-                                                )
-                                                    pages.push(i);
-                                            } else {
-                                                let start = Math.max(
-                                                    1,
-                                                    pagina - 2
-                                                );
-                                                let end = Math.min(
-                                                    totalPaginas,
-                                                    start + maxVisible - 1
-                                                );
-
-                                                if (end - start + 1 < maxVisible) {
-                                                    start = Math.max(
-                                                        1,
-                                                        end - maxVisible + 1
-                                                    );
-                                                }
-
-                                                if (start > 1) pages.push(1);
-                                                if (start > 2) pages.push(-1);
-
-                                                for (let i = start; i <= end; i++) {
-                                                    pages.push(i);
-                                                }
-
-                                                if (end < totalPaginas - 1)
-                                                    pages.push(-1);
-                                                if (end < totalPaginas)
-                                                    pages.push(totalPaginas);
-                                            }
-
-                                            return pages.map((num, index) =>
-                                                num === -1 ? (
-                                                    <span
-                                                        key={`dots-${index}`}
-                                                        className="px-2 text-slate-400"
-                                                    >
-                                                        ...
-                                                    </span>
-                                                ) : (
-                                                    <button
-                                                        key={num}
-                                                        onClick={() =>
-                                                            setPagina(num)
-                                                        }
-                                                        className={`flex items-center justify-center w-10 h-10 rounded-xl font-medium transition-all duration-200 ${pagina === num
-                                                            ? "bg-gradient-to-r from-cyan-600 to-cyan-700 text-white shadow-md transform scale-105"
-                                                            : "text-slate-700 hover:bg-slate-100 hover:text-cyan-600 border border-slate-300/80 hover:border-cyan-300"
-                                                            }`}
-                                                    >
-                                                        {num}
-                                                    </button>
-                                                )
-                                            );
-                                        })()}
+                                            <div className="shrink-0 text-right">
+                                                <div className="text-sm font-bold text-slate-900">${venta(p).toLocaleString("es-CL")}</div>
+                                                <div className="text-xs text-slate-500">Costo ${p.precio.toLocaleString("es-CL")}</div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                                            <span className={econnetClases.insignia}>{p.categoria}</span>
+                                            {etiquetaStock(p)}
+                                        </div>
+                                        <div className="mt-3 flex justify-end">{accionesFila(p)}</div>
                                     </div>
-
-                                    {/* Siguiente */}
-                                    <button
-                                        className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 ${pagina === totalPaginas
-                                            ? "text-slate-400 cursor-not-allowed bg-slate-100/50"
-                                            : "text-slate-700 hover:bg-slate-100 hover:text-cyan-600 border border-slate-300/80 hover:border-cyan-300"
-                                            }`}
-                                        disabled={pagina === totalPaginas}
-                                        onClick={() =>
-                                            setPagina((p) =>
-                                                Math.min(totalPaginas, p + 1)
-                                            )
-                                        }
-                                    >
-                                        <span className="text-lg">›</span>
-                                    </button>
-
-                                    {/* Última */}
-                                    <button
-                                        className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 ${pagina === totalPaginas
-                                            ? "text-slate-400 cursor-not-allowed bg-slate-100/50"
-                                            : "text-slate-700 hover:bg-slate-100 hover:text-cyan-600 border border-slate-300/80 hover:border-cyan-300"
-                                            }`}
-                                        disabled={pagina === totalPaginas}
-                                        onClick={() => setPagina(totalPaginas)}
-                                    >
-                                        <span className="text-lg font-bold">
-                                            »
-                                        </span>
-                                    </button>
-                                </div>
+                                ))}
                             </div>
-                        </div>
+
+                            {/* ESCRITORIO */}
+                            <div className="hidden md:block">
+                                <table className={econnetClases.tabla}>
+                                    <thead className={econnetClases.thead}>
+                                        <tr>
+                                            <th className={`${econnetClases.th} w-[8%]`}>Código</th>
+                                            <th className={`${econnetClases.th} w-[32%]`}>Producto</th>
+                                            <th className={`${econnetClases.th} w-[15%]`}>Categoría</th>
+                                            <th className={`${econnetClases.th} w-[15%] text-right`}>Venta / Costo</th>
+                                            <th className={`${econnetClases.th} w-[10%] text-right`}>Ganancia</th>
+                                            <th className={`${econnetClases.th} w-[12%]`}>Stock</th>
+                                            <th className={`${econnetClases.th} w-[140px]`}>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className={econnetClases.tbody}>
+                                        {paginados.map((p) => (
+                                            <tr key={p.id} className={`${econnetClases.fila} ${p.activo === false ? "opacity-70" : ""}`}>
+                                                <td className={`${econnetClases.td} break-all font-mono text-xs text-slate-600`}>{p.serie}</td>
+                                                <td className={econnetClases.td}>
+                                                    <div className="flex min-w-0 items-center gap-3">
+                                                        {p.imagen && (
+                                                            <img src={p.imagen} className="h-10 w-10 shrink-0 rounded-lg border object-cover" />
+                                                        )}
+                                                        <div className="min-w-0">
+                                                            {nombreConEstado(p)}
+                                                            {p.descripcion && (
+                                                                <div className="truncate text-xs text-slate-500" title={p.descripcion}>
+                                                                    {p.descripcion}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className={econnetClases.td}>
+                                                    <span className={econnetClases.insignia}>{p.categoria}</span>
+                                                </td>
+                                                <td className={`${econnetClases.td} text-right`}>
+                                                    <div className="font-bold text-slate-900">${venta(p).toLocaleString("es-CL")}</div>
+                                                    <div className="text-xs text-slate-500">Costo ${p.precio.toLocaleString("es-CL")}</div>
+                                                </td>
+                                                <td className={`${econnetClases.td} text-right`}>
+                                                    <div className={`font-semibold ${getGananciaColor(p.porcGanancia)}`}>
+                                                        {p.porcGanancia ? `${p.porcGanancia}%` : "0%"}
+                                                    </div>
+                                                    <div className="text-xs text-slate-500">
+                                                        ${(venta(p) - p.precio).toLocaleString("es-CL")}
+                                                    </div>
+                                                </td>
+                                                <td className={econnetClases.td}>{etiquetaStock(p)}</td>
+                                                <td className={`${econnetClases.td} whitespace-nowrap`}>{accionesFila(p)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
-                </div>
-            </div>
+                </EconnetListado>
+            </EconnetPagina>
 
             {/* MODALES */}
             <NewProducto

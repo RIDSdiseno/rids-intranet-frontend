@@ -227,7 +227,9 @@ const Cotizaciones: React.FC = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCotizaciones, setTotalCotizaciones] = useState(0);
-    const PAGE_SIZE = 15;
+    // Filas por página del listado (selector en el pie de la tabla)
+    const OPCIONES_FILAS = [15, 30, 50];
+    const [pageSize, setPageSize] = useState(15);
 
     const [query, setQuery] = useState("");
     const [selectedCotizacion, setSelectedCotizacion] = useState<CotizacionGestioo | null>(null);
@@ -662,7 +664,7 @@ const Cotizaciones: React.FC = () => {
         return () => {
             if (debounceRef.current) clearTimeout(debounceRef.current);
         };
-    }, [query, filtrosHistorial, filtroMes]);
+    }, [query, filtrosHistorial, filtroMes, pageSize]);
 
     useEffect(() => {
         if (showCreateModal) {
@@ -675,7 +677,7 @@ const Cotizaciones: React.FC = () => {
         currentPage = 1
     ) => {
         try {
-            let url = `/cotizaciones/paginacion?page=${currentPage}&limit=${PAGE_SIZE}`;
+            let url = `/cotizaciones/paginacion?page=${currentPage}&limit=${pageSize}`;
 
             if (query) {
                 url += `&search=${encodeURIComponent(query)}`;
@@ -3610,38 +3612,9 @@ const Cotizaciones: React.FC = () => {
     const renderFacturaContent = (c: CotRow) => {
         const factura = c.facturas?.[0];
 
+        // Sin factura vinculada: solo un guion (se quitó «Vincular factura» desde el listado)
         if (!factura) {
-            return (
-                <button
-                    onClick={async () => {
-                        const folio = prompt("Ingrese folio SII:");
-                        const tipoDTE = prompt("Ingrese tipo DTE (33, 34, etc):");
-
-                        if (!folio || !tipoDTE) return;
-
-                        try {
-                            await apiFetch(`/cotizaciones/${c.id}/vincular-factura-sii`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                    folioSII: folio,
-                                    tipoDTE: Number(tipoDTE),
-                                    rutEmisor: "76758352-4"
-                                })
-                            });
-
-                            await fetchCotizaciones(page);
-                            showSuccess("Factura vinculada correctamente");
-
-                        } catch (error) {
-                            handleApiError(error, "Error al vincular factura");
-                        }
-                    }}
-                    className="text-xs text-blue-600 hover:text-blue-800"
-                >
-                    Vincular factura
-                </button>
-            );
+            return <span className="text-xs text-slate-400">—</span>;
         }
 
         return (
@@ -4038,11 +4011,17 @@ const Cotizaciones: React.FC = () => {
     }
 
     // Render principal
+    // La columna Factura solo aparece si alguna cotización de la página tiene factura vinculada
+    const mostrarFactura = !isCliente && cotizaciones.some((c) => (c.facturas?.length ?? 0) > 0);
+
     return (
         <>
             {contextHolder}
-            <div className="min-h-screen relative bg-gradient-to-b from-white via-white to-cyan-50">
-                <div className="mx-auto mt-4 w-full max-w-screen-2xl px-3 pb-10 pt-16 sm:mt-8 sm:px-6 sm:pt-6 lg:px-8">
+            {/* Alto compensado por el zoom del contenido (--app-content-zoom: 0.9): con min-h-screen
+                el degradado terminaba antes del final de la pantalla y se veía blanco abajo */}
+            <div className="min-h-[calc(100vh/var(--app-content-zoom,1))] relative bg-gradient-to-b from-white via-white to-cyan-50">
+                {/* Ancho completo del área de contenido, igual que el resto del grupo ECONNET */}
+                <div className="mx-auto mt-4 w-full px-3 pb-10 pt-16 sm:mt-8 sm:px-6 sm:pt-6 lg:px-8">
 
                     {funnelReturnContext && (
 
@@ -4407,7 +4386,7 @@ const Cotizaciones: React.FC = () => {
                                                                 c.tasaCambio ?? 1
                                                             )}
                                                         </div>
-                                                        {!isCliente && (
+                                                        {!isCliente && c.facturas?.length > 0 && (
                                                             <div>
                                                                 <b>Factura:</b>{" "}
                                                                 <span className="inline-block align-middle">
@@ -4446,7 +4425,8 @@ const Cotizaciones: React.FC = () => {
                                                 <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">
                                                     Cliente
                                                 </th>
-                                                {!isCliente && (
+                                                {/* Factura: solo si alguna cotización de esta página tiene factura vinculada */}
+                                                {mostrarFactura && (
                                                     <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">
                                                         Factura
                                                     </th>
@@ -4482,7 +4462,7 @@ const Cotizaciones: React.FC = () => {
                                                     <td className="px-4 py-3 text-center text-sm text-slate-700">
                                                         {c.entidad?.nombre || "---"}
                                                     </td>
-                                                    {!isCliente && (
+                                                    {mostrarFactura && (
                                                         <td className="px-4 py-3 text-center text-sm">
                                                             {renderFacturaContent(c)}
                                                         </td>
@@ -4518,9 +4498,23 @@ const Cotizaciones: React.FC = () => {
 
                                 {/* Footer */}
                                 <div className="flex flex-col gap-3 border-t border-cyan-100 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                                    <span className="whitespace-nowrap text-xs text-slate-500">
-                                        Mostrando {cotizaciones.length} de {totalCotizaciones} cotizaciones
-                                    </span>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <span className="whitespace-nowrap text-xs text-slate-500">
+                                            Mostrando {cotizaciones.length} de {totalCotizaciones} cotizaciones
+                                        </span>
+                                        <label className="flex items-center gap-2 text-xs text-slate-500">
+                                            Filas por página
+                                            <select
+                                                value={pageSize}
+                                                onChange={(e) => setPageSize(Number(e.target.value))}
+                                                className="rounded-full border border-cyan-100 bg-white px-3 py-1 text-xs text-slate-700 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                            >
+                                                {OPCIONES_FILAS.map((n) => (
+                                                    <option key={n} value={n}>{n}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    </div>
 
                                     <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-end">
                                         <button
@@ -5047,7 +5041,14 @@ const Cotizaciones: React.FC = () => {
                             setServiciosCatalogo(prev => [...prev, servicioReal]);
                             setShowCreateServicioModal(false);
 
-                            showSuccess("Servicio creado correctamente");
+                            // Igual que con productos: el servicio recién creado se agrega solo a la
+                            // cotización abierta (nueva o en edición, en su sección activa).
+                            // agregarServicio muestra «Servicio agregado correctamente».
+                            if (servicioReal?.id) {
+                                agregarServicio(servicioReal);
+                            } else {
+                                showSuccess("Servicio creado correctamente");
+                            }
 
                         } catch (error) {
                             handleApiError(error, "Error al crear servicio");

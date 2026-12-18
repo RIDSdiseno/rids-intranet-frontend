@@ -7,6 +7,7 @@
 // También propone el cliente (buscado por RUT o nombre entre las entidades) y la moneda/tasa;
 // cada dato tiene una casilla y solo se aplican los marcados.
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Alert, Button, Checkbox, Input, Modal, Select, Tag, Tooltip } from "antd";
 import { LoadingOutlined, RobotOutlined } from "@ant-design/icons";
 
@@ -14,6 +15,8 @@ import { api } from "../../api/api";
 import { ItemTipoGestioo } from "./types";
 import type { CotizacionItemGestioo, EntidadGestioo, MonedaCotizacion, TipoEntidadGestioo } from "./types";
 import InputDecimal from "./InputDecimal";
+import NewProductoModal from "./NewProducto";
+import type { ProductoForm } from "./types";
 
 const MAX_CHARS = 1500;
 
@@ -30,6 +33,8 @@ type Alternativa = {
     sku: string | null;
     imagen: string | null;
     tieneIVA: boolean;
+    /** La IA indicó que cumple lo pedido (grupo «Cumplen lo pedido» del selector). */
+    cumple?: boolean;
 };
 
 type ItemPropuesto = {
@@ -55,16 +60,24 @@ type ItemPropuesto = {
     alternativas: Alternativa[];
     /** Rango de precio pedido (CLP); null si no se indicó. */
     rango?: { min: number | null; max: number | null } | null;
+    /** El técnico indicó con o sin IVA: se respeta aunque se cambie la opción del catálogo. */
+    ivaIndicado?: boolean;
+    /** Descuento en pesos por unidad; se convierte a % al agregar (según el precio final). */
+    descuentoMontoUnitario?: number | null;
 };
 
 type Propuesta = {
     items: ItemPropuesto[];
     descuentoGeneralPorcentaje: number | null;
+    /** Descuento general en pesos; se convierte a % sobre el neto al agregar. */
+    descuentoGeneralMonto?: number | null;
     observaciones: string;
     cliente: string;
     clienteRut: string | null;
     moneda: "CLP" | "USD" | null;
     tasaCambio: number | null;
+    /** Categorías del catálogo (para «Crear producto»). */
+    categorias?: string[];
 };
 
 /** Datos de la cotización que se aplican al formulario (solo los marcados). */
@@ -160,23 +173,64 @@ function aplicarOpcion(it: ItemPropuesto, valor: string): ItemPropuesto {
             porcGanancia: null,
             sku: null,
             imagen: null,
-            tieneIVA: it.tipo === "PRODUCTO",
+            tieneIVA: it.ivaIndicado ? it.tieneIVA : it.tipo === "PRODUCTO",
         };
     }
 
     const alt = it.alternativas.find((a) => a.clave === valor);
     if (!alt) return it;
 
+    const { cumple, ...datosAlt } = alt;
+    void cumple; // solo es para el selector
     return {
         ...it,
-        ...alt,
+        ...datosAlt,
         origen: "CATALOGO",
         precio: it.precioIndicado ? it.precio : alt.precio,
+        tieneIVA: it.ivaIndicado ? it.tieneIVA : alt.tieneIVA,
     };
 }
 
+/** Descuento en pesos → % del precio, con 2 decimales (así lo guarda el backend). 0 si no se puede calcular. */
+const porcentajeDesdeMonto = (monto: number | null | undefined, base: number) =>
+    monto && base > 0 ? Math.min(100, Math.round((monto / base) * 100 * 100) / 100) : 0;
+
+/** % de descuento del ítem: el indicado en %, o el equivalente del monto en pesos. */
+const porcentajeItem = (it: ItemPropuesto) =>
+    it.descuentoPorcentaje ?? porcentajeDesdeMonto(it.descuentoMontoUnitario, it.precio);
+
 const etiquetaOpcion = (a: Alternativa) =>
     `${a.tipo === "SERVICIO" ? "Servicio" : "Producto"} · ${a.nombre}${a.sku ? ` (${a.sku})` : ""} · ${clp(a.precio)}`;
+
+/** Opciones del selector agrupadas: las que cumplen, el resto y el ítem libre. */
+const opcionesSelector = (alternativas: Alternativa[]) => {
+    const opcion = (a: Alternativa) => ({ value: a.clave, label: etiquetaOpcion(a) });
+    const cumplen = alternativas.filter((a) => a.cumple);
+    const otras = alternativas.filter((a) => !a.cumple);
+    const grupos: { label: string; options: { value: string; label: string }[] }[] = [];
+    if (cumplen.length) grupos.push({ label: "Cumplen lo pedido", options: cumplen.map(opcion) });
+    if (otras.length) {
+        grupos.push({
+            label: cumplen.length ? "Otras opciones" : "Opciones del catálogo (ninguna cumple todo lo pedido)",
+            options: otras.map(opcion),
+        });
+    }
+    grupos.push({ label: "Sin catálogo", options: [{ value: OPCION_LIBRE, label: "Ítem libre (sin catálogo, completar precio)" }] });
+    return grupos;
+};
+
+const PRODUCTO_VACIO: ProductoForm = {
+    nombre: "",
+    descripcion: "",
+    precio: 0,
+    porcGanancia: 30,
+    precioTotal: 0,
+    categoria: "",
+    stock: 0,
+    serie: "",
+    imagen: "",
+    imagenFile: null,
+};
 
 function mensajeError(error: unknown): string {
     const data = (error as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
@@ -205,6 +259,10 @@ export default function ArmarCotizacionIaModal({
     const [aplicarCliente, setAplicarCliente] = useState(true);
     const [tasa, setTasa] = useState<number | null>(null);
     const [aplicarMoneda, setAplicarMoneda] = useState(true);
+
+    // «+ Crear producto» para un ítem sin catálogo: línea en creación y formulario del producto.
+    const [crearParaLinea, setCrearParaLinea] = useState<number | null>(null);
+    const [productoForm, setProductoForm] = useState<ProductoForm>(PRODUCTO_VACIO);
 
     const cerrar = () => {
         if (cargando) return;
@@ -268,8 +326,8 @@ export default function ArmarCotizacionIaModal({
             precioOriginalCLP: it.precio,
             ...(it.precioCosto !== null ? { precioCosto: it.precioCosto } : {}),
             ...(it.porcGanancia !== null ? { porcGanancia: it.porcGanancia } : {}),
-            porcentaje: it.descuentoPorcentaje ?? 0,
-            tieneDescuento: it.descuentoPorcentaje !== null && it.descuentoPorcentaje > 0,
+            porcentaje: porcentajeItem(it),
+            tieneDescuento: porcentajeItem(it) > 0,
             tieneIVA: it.tieneIVA,
             ...(it.sku ? { sku: it.sku } : {}),
             seccionId,
@@ -279,18 +337,28 @@ export default function ArmarCotizacionIaModal({
             createdAt: ahora,
         }));
 
-        if (propuesta.descuentoGeneralPorcentaje) {
+        // Descuento general: en %, o en pesos convertido a % sobre el neto (así lo calcula la cotización).
+        const netoBruto = propuesta.items.reduce((s, it) => s + it.precio * it.cantidad, 0);
+        const porcentajeGeneral =
+            propuesta.descuentoGeneralPorcentaje ?? porcentajeDesdeMonto(propuesta.descuentoGeneralMonto, netoBruto);
+
+        if (porcentajeGeneral > 0) {
             items.push({
                 id: base + items.length,
                 cotizacionId: 0,
                 tipo: ItemTipoGestioo.ADICIONAL,
-                nombre: "Descuento adicional",
+                nombre:
+                    propuesta.descuentoGeneralPorcentaje === null && propuesta.descuentoGeneralMonto
+                        ? `Descuento adicional ${clp(propuesta.descuentoGeneralMonto)}`
+                        : "Descuento adicional",
                 descripcion: "",
                 cantidad: 1,
                 precio: 0,
                 precioOriginalCLP: 0,
-                porcentaje: propuesta.descuentoGeneralPorcentaje,
-                tieneDescuento: false,
+                porcentaje: porcentajeGeneral,
+                // Debe ir en true: al guardar, el porcentaje se deja en 0 si tieneDescuento es false
+                // (antes el descuento general de la IA se perdía al guardar).
+                tieneDescuento: true,
                 tieneIVA: false,
                 seccionId,
                 createdAt: ahora,
@@ -330,6 +398,52 @@ export default function ArmarCotizacionIaModal({
         setPropuesta((actual) =>
             actual
                 ? { ...actual, items: actual.items.map((it) => (it.linea === linea ? aplicarOpcion(it, valor) : it)) }
+                : actual
+        );
+    };
+
+    const abrirCrearProducto = (it: ItemPropuesto) => {
+        setProductoForm({ ...PRODUCTO_VACIO, nombre: it.pedido.slice(0, 150) });
+        setCrearParaLinea(it.linea);
+    };
+
+    const cerrarCrearProducto = () => {
+        setCrearParaLinea(null);
+        setProductoForm(PRODUCTO_VACIO);
+    };
+
+    /** Producto recién creado → pasa a ser la opción elegida del ítem (y queda en su selector). */
+    const productoCreado = (p: any) => {
+        const linea = crearParaLinea;
+        cerrarCrearProducto();
+        if (linea === null || !p?.id) return;
+
+        const alt: Alternativa = {
+            clave: `N${p.id}`,
+            tipo: "PRODUCTO",
+            productoId: Number(p.id),
+            servicioId: null,
+            nombre: String(p.nombre ?? ""),
+            descripcion: String(p.descripcion ?? ""),
+            precio: Math.round(Number(p.precioTotal ?? p.precio ?? 0) || 0),
+            precioCosto: Math.round(Number(p.precio ?? 0) || 0),
+            porcGanancia: p.porcGanancia ?? null,
+            sku: p.serie ?? null,
+            imagen: p.imagen ?? null,
+            tieneIVA: true,
+            cumple: true,
+        };
+
+        setPropuesta((actual) =>
+            actual
+                ? {
+                    ...actual,
+                    items: actual.items.map((it) =>
+                        it.linea === linea
+                            ? aplicarOpcion({ ...it, alternativas: [alt, ...(it.alternativas ?? [])] }, alt.clave)
+                            : it
+                    ),
+                }
                 : actual
         );
     };
@@ -491,6 +605,18 @@ export default function ArmarCotizacionIaModal({
                                                 <Tag color="orange" className="m-0">Sin catálogo</Tag>
                                             )}
                                             {it.precioIndicado && <Tag color="purple" className="m-0">Precio indicado</Tag>}
+                                            {it.ivaIndicado ? (
+                                                <Tag color={it.tieneIVA ? "geekblue" : "volcano"} className="m-0">
+                                                    {it.tieneIVA ? "Con IVA" : "Sin IVA"}
+                                                </Tag>
+                                            ) : null}
+                                            {it.descuentoPorcentaje === null && it.descuentoMontoUnitario ? (
+                                                <Tooltip
+                                                    title={`Se guarda como ${porcentajeItem(it).toLocaleString("es-CL", { maximumFractionDigits: 2 })} % del precio ≈ ${clp((it.precio * porcentajeItem(it)) / 100)} c/u`}
+                                                >
+                                                    <Tag color="green" className="m-0">−{clp(it.descuentoMontoUnitario)} c/u</Tag>
+                                                </Tooltip>
+                                            ) : null}
                                             {it.rango ? (
                                                 <Tooltip title="Rango de precio pedido: el selector solo muestra opciones dentro del rango">
                                                     <Tag color="gold" className="m-0">
@@ -526,11 +652,20 @@ export default function ArmarCotizacionIaModal({
                                                 showSearch
                                                 optionFilterProp="label"
                                                 popupMatchSelectWidth={false}
-                                                options={[
-                                                    ...(it.alternativas ?? []).map((a) => ({ value: a.clave, label: etiquetaOpcion(a) })),
-                                                    { value: OPCION_LIBRE, label: "Ítem libre (sin catálogo, completar precio)" },
-                                                ]}
+                                                options={opcionesSelector(it.alternativas ?? [])}
                                             />
+                                        )}
+
+                                        {/* Sin catálogo: crear el producto y usarlo en este ítem */}
+                                        {it.origen === "LIBRE" && it.tipo === "PRODUCTO" && (
+                                            <Button
+                                                size="small"
+                                                type="dashed"
+                                                className="mt-1.5"
+                                                onClick={() => abrirCrearProducto(it)}
+                                            >
+                                                + Crear producto
+                                            </Button>
                                         )}
                                     </div>
                                     <div className="text-right text-sm shrink-0">
@@ -549,6 +684,19 @@ export default function ArmarCotizacionIaModal({
                             </p>
                         ) : null}
 
+                        {propuesta.descuentoGeneralPorcentaje === null && propuesta.descuentoGeneralMonto ? (
+                            <p className="text-sm text-slate-700">
+                                Se agregará un <b>descuento adicional de {clp(propuesta.descuentoGeneralMonto)}</b> sobre toda la
+                                cotización. Se guarda como{" "}
+                                {(() => {
+                                    const neto = propuesta.items.reduce((s, it) => s + it.precio * it.cantidad, 0);
+                                    const pct = porcentajeDesdeMonto(propuesta.descuentoGeneralMonto, neto);
+                                    return `${pct.toLocaleString("es-CL", { maximumFractionDigits: 2 })} % del neto ≈ ${clp((neto * pct) / 100)}`;
+                                })()}
+                                .
+                            </p>
+                        ) : null}
+
                         {propuesta.observaciones ? (
                             <Alert
                                 type="info"
@@ -560,6 +708,23 @@ export default function ArmarCotizacionIaModal({
                     </div>
                 )}
             </Modal>
+
+            {/* Formulario de producto por encima de esta ventana (antd usa z-index 1000) */}
+            {crearParaLinea !== null &&
+                createPortal(
+                    <div style={{ position: "relative", zIndex: 1100 }}>
+                        <NewProductoModal
+                            show
+                            onClose={cerrarCrearProducto}
+                            onSubmit={productoCreado}
+                            formData={productoForm}
+                            onFormChange={(field, value) => setProductoForm((prev) => ({ ...prev, [field]: value }))}
+                            categoriasDisponibles={propuesta?.categorias ?? []}
+                            apiLoading={false}
+                        />
+                    </div>,
+                    document.body
+                )}
         </>
     );
 }
