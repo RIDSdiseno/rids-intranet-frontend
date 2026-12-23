@@ -34,6 +34,7 @@ import {
     EconnetListado,
     EconnetVacio,
     EconnetPaginacion,
+    ECONNET_OPCIONES_FILAS,
     econnetClases,
 } from "../components/econnet-ui/EconnetUI";
 
@@ -217,7 +218,7 @@ const ProductosPage: React.FC = () => {
     } | null>(null);
 
     const [pagina, setPagina] = useState(1);
-    const itemsPorPagina = 10;
+    const [itemsPorPagina, setItemsPorPagina] = useState(ECONNET_OPCIONES_FILAS[0]);
 
     const [categoriaFiltro, setCategoriaFiltro] = useState("Todas");
     const [estadoFiltro, setEstadoFiltro] = useState<"activos" | "inactivos" | "todos">("activos");
@@ -737,6 +738,11 @@ const ProductosPage: React.FC = () => {
                             totalPaginas={Math.max(1, totalPaginas)}
                             onCambiar={setPagina}
                             resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} productos`}
+                            porPagina={itemsPorPagina}
+                            onPorPagina={(n) => {
+                                setItemsPorPagina(n);
+                                setPagina(1);
+                            }}
                         />
                     }
                 >

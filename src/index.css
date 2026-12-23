@@ -30,6 +30,8 @@
   --color-chart-tooltip-border: #e2e8f0;
   --app-content-zoom: 0.9;
   --app-content-zoom-width: 111.111%;
+  /* Zoom del menú lateral (más chico = menú más compacto) */
+  --app-sidebar-zoom: 0.85;
   font-size: 14px;
 }
 
@@ -3506,6 +3508,33 @@ html.a11y-theme-dark iframe {
 .app-content-zoom {
   zoom: var(--app-content-zoom);
   /* Elimina las reglas anteriores de transform/width/min-height */
+}
+
+/* Páginas con fondo propio que debe llegar hasta abajo (ej. Mantenciones remotas):
+   el <main> pasa a columna flex y la página crece hasta el final */
+.app-content-zoom:has(> .pagina-fondo-completo) {
+  display: flex;
+  flex-direction: column;
+}
+
+.pagina-fondo-completo {
+  flex: 1 0 auto;
+}
+
+/* Menú lateral más compacto: zoom propio y alto compensado para ocupar toda la pantalla */
+.app-sidebar-zoom {
+  zoom: var(--app-sidebar-zoom);
+  height: calc(100vh / var(--app-sidebar-zoom));
+}
+
+/* Desplazamiento sin barra visible (la rueda, el touchpad y el táctil siguen funcionando) */
+.sin-barra-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sin-barra-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 /* Evita que el zoom afecte overlays/portales globales */

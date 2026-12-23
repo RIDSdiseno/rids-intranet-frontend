@@ -11,10 +11,11 @@ import {
   CheckCircleOutlined,
   RobotOutlined,
   EyeInvisibleOutlined,
-  MailOutlined
+  MailOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
-import { Input, message, DatePicker, Skeleton } from "antd";
+import { Input, message, DatePicker, Skeleton, Collapse, Checkbox } from "antd";
 
 // Types
 import type { ReporteGeneralData, HistorialReporteRow } from "../components/modals-reportes/typesReportes";
@@ -109,7 +110,6 @@ const MONTHS_NAMES = [
 // ─── Component ────────────────────────────────────────────────────────────
 
 const ReportesPage: React.FC = () => {
-  const navigate = useNavigate();
 
   const esCliente = useMemo(() => {
     try {
@@ -166,7 +166,9 @@ const ReportesPage: React.FC = () => {
   // ── Historial ──
   const [historialReportes, setHistorialReportes] = useState<HistorialReporteRow[]>([]);
   const [loadingHistorial, setLoadingHistorial] = useState(false);
-  const [historialVisible, setHistorialVisible] = useState(false);
+  const [historialVisible, setHistorialVisible] = useState(true);
+  const [busquedaHistorial, setBusquedaHistorial] = useState("");
+  const [mostrarInactivas, setMostrarInactivas] = useState(false);
   const [filtroFecha, setFiltroFecha] = useState<[Dayjs | null, Dayjs | null] | null>(null);
 
   // ── Derived ──
@@ -471,6 +473,64 @@ const ReportesPage: React.FC = () => {
     return info;
   }, [historialReportes]);
 
+  /* Historial filtrado por rango de fechas y por nombre de empresa */
+  const historialFiltrado = useMemo(() => {
+    const desde = filtroFecha?.[0] ?? null;
+    const hasta = filtroFecha?.[1] ?? null;
+    const texto = busquedaHistorial.trim().toLowerCase();
+
+    return historialReportes.filter((item) => {
+      const fecha = dayjs(item.createdAt);
+      if (desde && fecha.isBefore(desde.startOf("day"))) return false;
+      if (hasta && fecha.isAfter(hasta.endOf("day"))) return false;
+      if (texto && !(item.empresaNombre || "").toLowerCase().includes(texto)) return false;
+      return true;
+    });
+  }, [historialReportes, filtroFecha, busquedaHistorial]);
+
+  /* Agrupado por empresa; el historial ya viene del más reciente al más antiguo,
+     así que el primer registro de cada grupo es el último generado */
+  /* `empresas` (GET /empresas) trae solo las activas: lo que no esté ahí es inactiva.
+   Si el reporte no tiene empresaId, se compara por nombre. */
+  const gruposHistorial = useMemo(() => {
+    const idsActivas = new Set(empresas.map((e) => e.id_empresa));
+    const nombresActivas = new Set(empresas.map((e) => e.nombre.trim().toLowerCase()));
+    const empresasCargadas = empresas.length > 0;
+
+    const grupos = new Map<
+      string,
+      { clave: string; nombre: string; activa: boolean; items: HistorialReporteRow[] }
+    >();
+    for (const item of historialFiltrado) {
+      const clave = String(item.empresaId ?? item.empresaNombre ?? "sin-empresa");
+      if (!grupos.has(clave)) {
+        const activa =
+          !empresasCargadas ||
+          (item.empresaId != null
+            ? idsActivas.has(item.empresaId)
+            : nombresActivas.has((item.empresaNombre || "").trim().toLowerCase()));
+        grupos.set(clave, { clave, nombre: item.empresaNombre || "Sin empresa", activa, items: [] });
+      }
+      grupos.get(clave)!.items.push(item);
+    }
+    return Array.from(grupos.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [historialFiltrado, empresas]);
+
+  const gruposInactivos = useMemo(
+    () => gruposHistorial.filter((g) => !g.activa).length,
+    [gruposHistorial]
+  );
+
+  const historialPorEmpresa = useMemo(
+    () => (mostrarInactivas ? gruposHistorial : gruposHistorial.filter((g) => g.activa)),
+    [gruposHistorial, mostrarInactivas]
+  );
+
+  const registrosVisibles = useMemo(
+    () => historialPorEmpresa.reduce((acc, g) => acc + g.items.length, 0),
+    [historialPorEmpresa]
+  );
+
   const etiquetaTipoReporte = (tipo: string) => {
     switch (tipo) {
       case "DOCX": return "Word";
@@ -685,17 +745,17 @@ const ReportesPage: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-slate-50 to-white">
 
-      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
+      <main className="flex-1 p-6 max-w-[1600px] mx-auto w-full">
 
         {/* ── Hero ── */}
         <motion.div
           initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-          className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white p-8 shadow-lg mb-8"
+          className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-6 py-5 shadow-lg mb-6"
         >
           <div className="flex items-start gap-4">
             <div className="text-4xl"><FileExcelOutlined /></div>
             <div>
-              <h1 className="text-3xl font-extrabold">Reportes Operativos</h1>
+              <h1 className="text-2xl font-extrabold">Reportes Operativos</h1>
               <p className="opacity-90">Selecciona empresa, año y mes para generar tu informe en Word, Excel y PDF.</p>
               {canGenerate && (
                 <div className="mt-2 text-sm flex items-center gap-2 opacity-95">
@@ -723,6 +783,96 @@ const ReportesPage: React.FC = () => {
             onEmpresaChange={handleEmpresaChange}
             onYearChange={(y) => { setSelectedYear(y); setSelectedMonth(""); }}
             onMonthChange={setSelectedMonth}
+            acciones={
+              <>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={previsualizarDatos}
+                    disabled={!canGenerate || exportStatus.exporting || cargandoPreview}
+                    className="bg-slate-600 hover:bg-slate-700 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-all disabled:opacity-50"
+                  >
+                    {cargandoPreview ? (
+                      <><LoadingOutlined className="animate-spin mr-2" />Cargando vista previa…</>
+                    ) : (
+                      <><EyeOutlined className="mr-2" /> Previsualizar Datos</>
+                    )}
+                  </button>
+                  <span className="hidden h-8 w-px bg-slate-200 md:block" />
+                  <button
+                    onClick={async () => {
+                      await exportDOCX();
+                      void cargarHistorialReportes();
+                    }}
+                    disabled={!canGenerate || exportStatus.exporting}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-all disabled:opacity-50"
+                  >
+                    {exportStatus.exporting
+                      ? <><LoadingOutlined className="animate-spin mr-2" />Generando…</>
+                      : <><DownloadOutlined className="mr-2" />Descargar Word (DOCX)</>}
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      try {
+                        await exportDOCXIABeta();
+                      } catch {
+                        /* el error ya queda en exportStatus.error */
+                      }
+                      void cargarHistorialReportes();
+                    }}
+                    disabled={!canGenerate || exportStatus.exporting}
+                    className="bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-all disabled:opacity-50"
+                  >
+                    <RobotOutlined className="mr-2" /> Descargar Word IA
+                  </button>
+                  <button
+                    onClick={abrirPDF}
+                    disabled={!canGenerate || exportStatus.exporting || generandoInformeIAEmail}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-all disabled:opacity-50"
+                  >
+                    {generandoInformeIAEmail ? (
+                      <>
+                        <LoadingOutlined className="animate-spin mr-2" />
+                        Generando PDF…
+                      </>
+                    ) : (
+                      <>
+                        <EyeOutlined className="mr-2" />
+                        Ver PDF
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={handleAbrirEnvioInformeIA}
+                    disabled={
+                      !canGenerate ||
+                      exportStatus.exporting ||
+                      generandoInformeIAEmail ||
+                      enviandoInformeIAEmail
+                    }
+                    className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-all disabled:opacity-50"
+                  >
+                    {generandoInformeIAEmail ? (
+                      <>
+                        <LoadingOutlined className="animate-spin mr-2" />
+                        Generando informe…
+                      </>
+                    ) : (
+                      <>
+                        <MailOutlined className="mr-2" />
+                        Enviar informe
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {exportStatus.error && (
+                  <div className="mt-3 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
+                    {exportStatus.error}
+                  </div>
+                )}
+              </>
+            }
           />)}
 
 
@@ -774,100 +924,6 @@ const ReportesPage: React.FC = () => {
           </motion.div>
         )}
 
-        {/* ── Acciones ── */}
-        {!esCliente && (
-          <motion.div
-            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-            className="text-center mb-8"
-          >
-            <div className="flex items-center justify-center gap-3 flex-wrap mb-4">
-              <button
-                onClick={previsualizarDatos}
-                disabled={!canGenerate || exportStatus.exporting || cargandoPreview}
-                className="bg-slate-600 hover:bg-slate-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all disabled:opacity-50"
-              >
-                {cargandoPreview ? (
-                  <><LoadingOutlined className="animate-spin mr-2" />Cargando vista previa…</>
-                ) : (
-                  <><EyeOutlined className="mr-2" /> Previsualizar Datos</>
-                )}
-              </button>
-            </div>
-            <div className="flex items-center justify-center gap-3 flex-wrap">
-              <button
-                onClick={async () => {
-                  await exportDOCX();
-                  void cargarHistorialReportes();
-                }}
-                disabled={!canGenerate || exportStatus.exporting}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all disabled:opacity-50"
-              >
-                {exportStatus.exporting
-                  ? <><LoadingOutlined className="animate-spin mr-2" />Generando…</>
-                  : <><DownloadOutlined className="mr-2" />Descargar Word (DOCX)</>}
-              </button>
-
-              <button
-                onClick={async () => {
-                  try {
-                    await exportDOCXIABeta();
-                  } catch {
-                    /* el error ya queda en exportStatus.error */
-                  }
-                  void cargarHistorialReportes();
-                }}
-                disabled={!canGenerate || exportStatus.exporting}
-                className="bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all disabled:opacity-50"
-              >
-                <RobotOutlined className="mr-2" /> Descargar Word IA
-              </button>
-              <button
-                onClick={abrirPDF}
-                disabled={!canGenerate || exportStatus.exporting || generandoInformeIAEmail}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all disabled:opacity-50"
-              >
-                {generandoInformeIAEmail ? (
-                  <>
-                    <LoadingOutlined className="animate-spin mr-2" />
-                    Generando PDF…
-                  </>
-                ) : (
-                  <>
-                    <EyeOutlined className="mr-2" />
-                    Ver PDF
-                  </>
-                )}
-              </button>
-              <button
-                onClick={handleAbrirEnvioInformeIA}
-                disabled={
-                  !canGenerate ||
-                  exportStatus.exporting ||
-                  generandoInformeIAEmail ||
-                  enviandoInformeIAEmail
-                }
-                className="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all disabled:opacity-50"
-              >
-                {generandoInformeIAEmail ? (
-                  <>
-                    <LoadingOutlined className="animate-spin mr-2" />
-                    Generando informe…
-                  </>
-                ) : (
-                  <>
-                    <MailOutlined className="mr-2" />
-                    Enviar informe
-                  </>
-                )}
-              </button>
-            </div>
-
-            {exportStatus.error && (
-              <div className="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
-                {exportStatus.error}
-              </div>
-            )}
-          </motion.div>)}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -890,8 +946,20 @@ const ReportesPage: React.FC = () => {
 
           {historialVisible && (
             <>
-              {/* ── Filtros de fecha ── */}
-              <div className="flex flex-wrap items-end gap-4 mb-6">
+              {/* ── Filtros ── */}
+              <div className="flex flex-wrap items-end gap-4 mb-5">
+                <div className="w-full sm:w-auto">
+                  <label className="block text-xs text-slate-500 mb-1">Empresa</label>
+                  <Input
+                    allowClear
+                    prefix={<SearchOutlined className="text-slate-400" />}
+                    placeholder="Buscar empresa…"
+                    value={busquedaHistorial}
+                    onChange={(e) => setBusquedaHistorial(e.target.value)}
+                    className="w-full sm:w-[260px]"
+                  />
+                </div>
+
                 <div className="w-full sm:w-auto">
                   <label className="block text-xs text-slate-500 mb-1">
                     Rango de fechas
@@ -910,162 +978,179 @@ const ReportesPage: React.FC = () => {
                   />
                 </div>
 
-                {filtroFecha && (
+                {(filtroFecha || busquedaHistorial) && (
                   <button
-                    onClick={() => setFiltroFecha(null)}
+                    onClick={() => {
+                      setFiltroFecha(null);
+                      setBusquedaHistorial("");
+                    }}
                     className="text-sm text-red-500 hover:text-red-700 py-2"
                     type="button"
                   >
                     Limpiar filtros
                   </button>
                 )}
+                {gruposInactivos > 0 && (
+                  <Checkbox
+                    checked={mostrarInactivas}
+                    onChange={(e) => setMostrarInactivas(e.target.checked)}
+                    className="py-2 text-sm text-slate-600"
+                  >
+                    Mostrar empresas inactivas ({gruposInactivos})
+                  </Checkbox>
+                )}
                 <span className="text-xs text-slate-400 py-2">
-                  {(() => {
-                    const filtrados = historialReportes.filter((item) => {
-                      const fecha = dayjs(item.createdAt);
-
-                      const desde = filtroFecha?.[0] ?? null;
-                      const hasta = filtroFecha?.[1] ?? null;
-
-                      if (desde && fecha.isBefore(desde.startOf("day"))) return false;
-                      if (hasta && fecha.isAfter(hasta.endOf("day"))) return false;
-
-                      return true;
-                    });
-
-                    return `${filtrados.length} registro${filtrados.length !== 1 ? "s" : ""}`;
-                  })()}
+                  {historialPorEmpresa.length} empresa{historialPorEmpresa.length !== 1 ? "s" : ""} ·{" "}
+                  {registrosVisibles} registro{registrosVisibles !== 1 ? "s" : ""}
                 </span>
               </div>
 
-              {/* ── Tabla ── */}
+              {/* ── Historial agrupado por empresa ── */}
               {loadingHistorial ? (
                 <div className="text-slate-500">Cargando historial...</div>
               ) : historialReportes.length === 0 ? (
                 <div className="text-slate-500">No hay reportes generados todavía.</div>
+              ) : historialPorEmpresa.length === 0 ? (
+                <div className="text-slate-500">Ningún reporte coincide con los filtros.</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full border-collapse">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-700 text-sm">
-                        <th className="text-left px-4 py-3">Fecha</th>
-                        <th className="text-left px-4 py-3">Empresa</th>
-                        <th className="text-left px-4 py-3">Período</th>
-                        <th className="text-left px-4 py-3">Tipo</th>
-                        <th className="text-left px-4 py-3">Archivo</th>
-                        <th className="text-left px-4 py-3">Generado por</th>
-                        <th className="text-left px-4 py-3">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {historialReportes
-                        .filter((item) => {
-                          const fecha = dayjs(item.createdAt);
-
-                          const desde = filtroFecha?.[0] ?? null;
-                          const hasta = filtroFecha?.[1] ?? null;
-
-                          if (desde && fecha.isBefore(desde.startOf("day"))) return false;
-                          if (hasta && fecha.isAfter(hasta.endOf("day"))) return false;
-
-                          return true;
-                        })
-                        .map((item) => (
-                          <tr key={item.id} className="border-t border-slate-200 text-sm">
-                            <td className="px-4 py-3">
-                              {new Date(item.createdAt).toLocaleString("es-CL", {
-                                hour12: false,
-                              })}
-                            </td>
-
-                            <td className="px-4 py-3">{item.empresaNombre}</td>
-                            <td className="px-4 py-3">{item.periodo}</td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-col gap-1">
-                                <span className="font-medium text-slate-800">
-                                  {etiquetaTipoReporte(item.tipo)}
-                                </span>
-                                {(versionesHistorial.get(item.id)?.total ?? 1) > 1 && (
-                                  <span
-                                    className={
-                                      versionesHistorial.get(item.id)?.ultima
-                                        ? "inline-flex w-fit rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
-                                        : "inline-flex w-fit rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500"
-                                    }
-                                  >
-                                    {versionesHistorial.get(item.id)?.ultima ? "Última versión" : "Versión anterior"}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <span className={item.urlArchivo ? "text-slate-800" : "text-slate-500"}>
-                                  {item.nombreArchivo}
-                                </span>
-
-                                {item.urlArchivo ? (
-                                  item.tipo === "PDF" ? (
-                                    <a
-                                      href={item.urlArchivo}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
-                                    >
-                                      Ver PDF
-                                    </a>
-                                  ) : (
-                                    <>
-                                      {item.nombreArchivo.toLowerCase().endsWith(".docx") && (
-                                        <button
-                                          type="button"
-                                          onClick={() => void verReporteHistorialPdf(item)}
-                                          disabled={convirtiendoReporteId !== null}
-                                          className="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                                        >
-                                          {convirtiendoReporteId === item.id ? (
-                                            <><LoadingOutlined className="animate-spin mr-1" />Convirtiendo…</>
-                                          ) : (
-                                            "Ver PDF"
-                                          )}
-                                        </button>
-                                      )}
-                                      <a
-                                        href={item.urlArchivo}
-                                        download={item.nombreArchivo}
-                                        className="inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                <Collapse
+                  key={`${empresaFiltro}|${historialPorEmpresa.length === 1 ? historialPorEmpresa[0].clave : ""}`}
+                  defaultActiveKey={historialPorEmpresa.length === 1 ? [historialPorEmpresa[0].clave] : []}
+                  className="bg-white"
+                  items={historialPorEmpresa.map((grupo) => ({
+                    key: grupo.clave,
+                    label: (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className={`flex items-center gap-2 font-semibold ${grupo.activa ? "text-slate-800" : "text-slate-400"}`}>
+                          {grupo.nombre}
+                          {!grupo.activa && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                              Inactiva
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex items-center gap-3 text-xs text-slate-500">
+                          <span>
+                            Último:{" "}
+                            {new Date(grupo.items[0].createdAt).toLocaleDateString("es-CL")}
+                          </span>
+                          <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                            {grupo.items.length} reporte{grupo.items.length !== 1 ? "s" : ""}
+                          </span>
+                        </span>
+                      </div>
+                    ),
+                    children: (
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full border-collapse">
+                          <thead>
+                            <tr className="bg-slate-50 text-slate-600 text-sm">
+                              <th className="text-left px-4 py-2.5">Fecha</th>
+                              <th className="text-left px-4 py-2.5">Período</th>
+                              <th className="text-left px-4 py-2.5">Tipo</th>
+                              <th className="text-left px-4 py-2.5">Archivo</th>
+                              <th className="text-left px-4 py-2.5">Generado por</th>
+                              <th className="text-left px-4 py-2.5">Estado</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {grupo.items.map((item) => (
+                              <tr key={item.id} className="border-t border-slate-200 text-sm">
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  {new Date(item.createdAt).toLocaleString("es-CL", {
+                                    hour12: false,
+                                  })}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">{item.periodo}</td>
+                                <td className="px-4 py-3">
+                                  <div className="flex flex-col gap-1">
+                                    <span className="font-medium text-slate-800">
+                                      {etiquetaTipoReporte(item.tipo)}
+                                    </span>
+                                    {(versionesHistorial.get(item.id)?.total ?? 1) > 1 && (
+                                      <span
+                                        className={
+                                          versionesHistorial.get(item.id)?.ultima
+                                            ? "inline-flex w-fit rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                                            : "inline-flex w-fit rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500"
+                                        }
                                       >
-                                        Descargar {etiquetaTipoReporte(item.tipo)}
-                                      </a>
-                                    </>
-                                  )
-                                ) : (
-                                  <span className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm text-slate-500">
-                                    Sin enlace
-                                  </span>
-                                )}
-                              </div>
-                            </td>
+                                        {versionesHistorial.get(item.id)?.ultima ? "Última versión" : "Versión anterior"}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
 
-                            <td className="px-4 py-3">{item.generadoPor || "—"}</td>
-                            <td className="px-4 py-3">
-                              {item.estado === "SIN_SHAREPOINT" ? (
-                                <span
-                                  title="Guardado en la intranet, pero no se pudo subir a SharePoint"
-                                  className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
-                                >
-                                  Sin SharePoint
-                                </span>
-                              ) : (
-                                item.estado
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-3">
+                                    <span className={item.urlArchivo ? "text-slate-800" : "text-slate-500"}>
+                                      {item.nombreArchivo}
+                                    </span>
+
+                                    {item.urlArchivo ? (
+                                      item.tipo === "PDF" ? (
+                                        <a
+                                          href={item.urlArchivo}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+                                        >
+                                          Ver PDF
+                                        </a>
+                                      ) : (
+                                        <>
+                                          {item.nombreArchivo.toLowerCase().endsWith(".docx") && (
+                                            <button
+                                              type="button"
+                                              onClick={() => void verReporteHistorialPdf(item)}
+                                              disabled={convirtiendoReporteId !== null}
+                                              className="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                                            >
+                                              {convirtiendoReporteId === item.id ? (
+                                                <><LoadingOutlined className="animate-spin mr-1" />Convirtiendo…</>
+                                              ) : (
+                                                "Ver PDF"
+                                              )}
+                                            </button>
+                                          )}
+                                          <a
+                                            href={item.urlArchivo}
+                                            download={item.nombreArchivo}
+                                            className="inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                                          >
+                                            Descargar {etiquetaTipoReporte(item.tipo)}
+                                          </a>
+                                        </>
+                                      )
+                                    ) : (
+                                      <span className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm text-slate-500">
+                                        Sin enlace
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td className="px-4 py-3">{item.generadoPor || "—"}</td>
+                                <td className="px-4 py-3">
+                                  {item.estado === "SIN_SHAREPOINT" ? (
+                                    <span
+                                      title="Guardado en la intranet, pero no se pudo subir a SharePoint"
+                                      className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
+                                    >
+                                      Sin SharePoint
+                                    </span>
+                                  ) : (
+                                    item.estado
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ),
+                  }))}
+                />
               )}
             </>
           )}

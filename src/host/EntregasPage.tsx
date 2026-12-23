@@ -1,3 +1,4 @@
+// src/host/EntregasPage.tsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -12,6 +13,8 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
+import { DatePicker, Pagination } from "antd";
+import dayjs, { type Dayjs } from "dayjs";
 import { api } from "../api/api";
 
 type EvidenciaEntrega = {
@@ -46,13 +49,41 @@ type FiltrosResponse = {
   tecnicos: { id_tecnico: number; nombre: string }[];
 };
 
-const PAGE_SIZE = 30;
+/* Filas por página: elegible por el usuario (el backend acepta hasta 100) */
+const OPCIONES_POR_PAGINA = [15, 30, 50, 100];
+
+const { RangePicker } = DatePicker;
+
+/* Rangos rápidos que aparecen dentro del calendario (la semana parte el lunes) */
+const inicioSemana = (d: Dayjs) => d.subtract((d.day() + 6) % 7, "day").startOf("day");
+const RANGOS_RAPIDOS: { label: string; value: [Dayjs, Dayjs] }[] = [
+  { label: "Hoy", value: [dayjs().startOf("day"), dayjs().endOf("day")] },
+  { label: "Ayer", value: [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")] },
+  { label: "Esta semana", value: [inicioSemana(dayjs()), dayjs().endOf("day")] },
+  {
+    label: "Semana anterior",
+    value: [inicioSemana(dayjs()).subtract(7, "day"), inicioSemana(dayjs()).subtract(1, "day").endOf("day")],
+  },
+  { label: "Este mes", value: [dayjs().startOf("month"), dayjs().endOf("month")] },
+  {
+    label: "Mes anterior",
+    value: [dayjs().subtract(1, "month").startOf("month"), dayjs().subtract(1, "month").endOf("month")],
+  },
+  { label: "Este año", value: [dayjs().startOf("year"), dayjs().endOf("year")] },
+];
 
 function formatFechaHora(value?: string | null) {
   if (!value) return "Sin fecha";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Sin fecha";
-  return new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat("es-CL", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false, // 24 horas: 14:30 en vez de 2:30 p. m.
+  }).format(date);
 }
 
 function OrigenBadge({ origen }: { origen: string | null }) {
@@ -103,11 +134,10 @@ function EvidenciaLink({ evidencia }: { evidencia: EvidenciaEntrega }) {
       href={evidencia.url}
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-        esPdf
-          ? "border-cyan-200 bg-cyan-600 text-white hover:bg-cyan-700"
-          : "border-slate-200 bg-white text-slate-600 hover:border-cyan-300 hover:text-cyan-700"
-      }`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${esPdf
+        ? "border-cyan-200 bg-cyan-600 text-white hover:bg-cyan-700"
+        : "border-slate-200 bg-white text-slate-600 hover:border-cyan-300 hover:text-cyan-700"
+        }`}
     >
       <Icon size={14} />
       {label}
@@ -118,8 +148,8 @@ function EvidenciaLink({ evidencia }: { evidencia: EvidenciaEntrega }) {
 export default function EntregasPage() {
   const [entregas, setEntregas] = useState<EntregaIntranet[]>([]);
   const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -149,7 +179,7 @@ export default function EntregasPage() {
     setLoading(true);
     setError(null);
     try {
-      const params: Record<string, string | number> = { page, limit: PAGE_SIZE };
+      const params: Record<string, string | number> = { page, limit: pageSize };
       if (empresa) params.empresa = empresa;
       if (tecnicoId) params.tecnicoId = tecnicoId;
       if (origen) params.origen = origen;
@@ -160,7 +190,6 @@ export default function EntregasPage() {
       const { data } = await api.get<EntregasResponse>("/entregas", { params });
       setEntregas(Array.isArray(data?.entregas) ? data.entregas : []);
       setTotal(data?.total ?? 0);
-      setHasMore(Boolean(data?.hasMore));
     } catch (err: any) {
       const message =
         err?.response?.data?.message ??
@@ -171,7 +200,7 @@ export default function EntregasPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, empresa, tecnicoId, origen, tipo, desde, hasta]);
+  }, [page, pageSize, empresa, tecnicoId, origen, tipo, desde, hasta]);
 
   useEffect(() => {
     cargarEntregas();
@@ -180,7 +209,7 @@ export default function EntregasPage() {
   // Al cambiar cualquier filtro, se vuelve a la primera página.
   useEffect(() => {
     setPage(1);
-  }, [empresa, tecnicoId, origen, tipo, desde, hasta]);
+  }, [pageSize, empresa, tecnicoId, origen, tipo, desde, hasta]);
 
   const hayFiltros = Boolean(empresa || tecnicoId || origen || tipo || desde || hasta);
   const limpiarFiltros = () => {
@@ -192,28 +221,37 @@ export default function EntregasPage() {
     setHasta("");
   };
 
-  const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const rango = useMemo(() => {
     if (total === 0) return "0";
-    const inicio = (page - 1) * PAGE_SIZE + 1;
-    const fin = (page - 1) * PAGE_SIZE + entregas.length;
+    const inicio = (page - 1) * pageSize + 1;
+    const fin = (page - 1) * pageSize + entregas.length;
     return `${inicio}–${fin} de ${total}`;
-  }, [page, entregas.length, total]);
+  }, [page, pageSize, entregas.length, total]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-slate-100 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="pagina-fondo-completo relative overflow-hidden bg-gradient-to-b from-white via-white to-cyan-50">
+      {/* Fondo decorativo (mismo de Visitas, Mantenciones, Tickets, Home y Clientes externos) */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-0 [background:radial-gradient(circle_at_1px_1px,rgba(14,165,233,0.08)_1px,transparent_0)_0_0/22px_22px]" />
+        <div className="absolute -top-32 -left-32 w-[60vw] max-w-[520px] aspect-square rounded-full blur-3xl bg-gradient-to-br from-cyan-200 to-indigo-200 opacity-40" />
+        <div className="absolute -bottom-40 -right-40 w-[65vw] max-w-[560px] aspect-square rounded-full blur-3xl bg-gradient-to-tr from-fuchsia-200 to-cyan-200 opacity-40" />
+      </div>
+
+      <div className="mx-auto w-full max-w-[1600px] space-y-5 px-3 pt-4 pb-10 sm:px-4 sm:pt-6 md:px-6 lg:px-8">
         {/* HEADER */}
-        <section className="relative overflow-hidden rounded-3xl border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-sky-50 p-6 shadow-sm sm:p-8">
-          <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-cyan-200/30 blur-3xl" />
+        <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+          <div className="pointer-events-none absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
           <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cyan-700">
                 <Package size={14} />
                 Comprobantes
               </span>
-              <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
-                PickUP
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                Entregas y
+                <span className="bg-gradient-to-r from-cyan-600 to-indigo-600 bg-clip-text text-transparent">
+                  {" "}Retiros
+                </span>
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-slate-600 sm:text-base">
                 Comprobantes de entrega y retiro registrados por los técnicos desde la app móvil.
@@ -244,7 +282,7 @@ export default function EntregasPage() {
         </section>
 
         {/* FILTROS */}
-        <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="rounded-3xl border border-cyan-100 bg-white/90 p-4 shadow-sm sm:p-5">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-semibold uppercase text-slate-500">Empresa</span>
@@ -304,25 +342,23 @@ export default function EntregasPage() {
               </select>
             </label>
 
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase text-slate-500">Desde</span>
-              <input
-                type="date"
-                value={desde}
-                onChange={(e) => setDesde(e.target.value)}
-                className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100"
+            <div className="flex flex-col gap-1 md:col-span-2 xl:col-span-2">
+              <span className="text-xs font-semibold uppercase text-slate-500">Período</span>
+              <RangePicker
+                value={[desde ? dayjs(desde) : null, hasta ? dayjs(hasta) : null]}
+                onChange={(fechas) => {
+                  // Se guardan como "YYYY-MM-DD", igual que antes, para el backend
+                  setDesde(fechas?.[0] ? fechas[0].format("YYYY-MM-DD") : "");
+                  setHasta(fechas?.[1] ? fechas[1].format("YYYY-MM-DD") : "");
+                }}
+                presets={RANGOS_RAPIDOS}
+                format="DD-MM-YYYY"
+                placeholder={["Desde", "Hasta"]}
+                allowClear
+                allowEmpty={[true, true]}
+                className="h-11 w-full rounded-xl"
               />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase text-slate-500">Hasta</span>
-              <input
-                type="date"
-                value={hasta}
-                onChange={(e) => setHasta(e.target.value)}
-                className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100"
-              />
-            </label>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -359,7 +395,7 @@ export default function EntregasPage() {
         )}
 
         {/* LISTADO */}
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-3xl border border-cyan-100 bg-white/90 shadow-sm">
           {loading ? (
             <div className="flex min-h-[320px] items-center justify-center">
               <div className="flex flex-col items-center gap-3 text-slate-600">
@@ -445,29 +481,24 @@ export default function EntregasPage() {
         </section>
 
         {/* PAGINACIÓN */}
-        {!loading && entregas.length > 0 && (
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-500">
-              Página {page} de {totalPaginas}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-cyan-300 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!hasMore}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-cyan-300 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Siguiente
-              </button>
-            </div>
+        {!loading && total > 0 && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-cyan-100 bg-white/90 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-sm text-slate-500">Mostrando {rango} comprobantes</span>
+            <Pagination
+              current={page}
+              pageSize={pageSize}
+              total={total}
+              showSizeChanger
+              pageSizeOptions={OPCIONES_POR_PAGINA.map(String)}
+              onChange={(nuevaPagina, nuevoTamano) => {
+                if (nuevoTamano !== pageSize) {
+                  setPageSize(nuevoTamano); // el efecto vuelve a la página 1
+                } else {
+                  setPage(nuevaPagina);
+                }
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
           </div>
         )}
       </div>

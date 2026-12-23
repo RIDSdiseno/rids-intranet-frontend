@@ -557,7 +557,7 @@ export default function TicketEmailTemplatesPage() {
     }
 
     return (
-        <div className="max-w-7xl mx-auto p-6">
+        <div className="w-full">
             <div className="mb-4">
                 <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/helpdesk")}>
                     Volver

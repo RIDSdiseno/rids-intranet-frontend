@@ -1,6 +1,16 @@
 // src/components/modals-ticketera/dashboard-tickets/ticketDashboard.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DatePicker } from "antd";
+import { DatePicker, Tooltip } from "antd";
+import {
+    ApartmentOutlined,
+    FileTextOutlined,
+    ClockCircleOutlined,
+    ThunderboltOutlined,
+    InfoCircleOutlined,
+    RightOutlined,
+    CaretUpOutlined,
+    CaretDownOutlined,
+} from "@ant-design/icons";
 import dayjs from "dayjs";
 import Chart from "chart.js/auto";
 import {
@@ -53,6 +63,31 @@ export default function TicketsDashboardPage() {
     const [toDate, setToDate] = useState("");
     const [selectedEmpresa, setSelectedEmpresa] = useState("TODAS");
     const [expandedEmpresa, setExpandedEmpresa] = useState<string | null>(null);
+    /* Leyenda de empresas del gráfico: oculta por defecto (son muchas) */
+    const [verLeyenda, setVerLeyenda] = useState(false);
+
+    /* Orden del ranking: columna y dirección (por defecto, más horas primero) */
+    type ColumnaRanking =
+        | "empresa"
+        | "total_tickets"
+        | "tickets_cerrados"
+        | "horas_cap8h"
+        | "pct_resueltos_8h"
+        | "mediana_minutos"
+        | "tickets_complejos";
+    const [orden, setOrden] = useState<{ columna: ColumnaRanking; dir: "asc" | "desc" }>({
+        columna: "horas_cap8h",
+        dir: "desc",
+    });
+
+    /* Clic en una columna: si ya estaba elegida invierte la dirección; si no,
+       la elige (texto A→Z, números de mayor a menor) */
+    const cambiarOrden = (columna: ColumnaRanking) =>
+        setOrden((o) =>
+            o.columna === columna
+                ? { columna, dir: o.dir === "asc" ? "desc" : "asc" }
+                : { columna, dir: columna === "empresa" ? "asc" : "desc" }
+        );
 
     const chartRef = useRef<HTMLCanvasElement>(null);
     const chartInstance = useRef<Chart | null>(null);
@@ -211,60 +246,88 @@ export default function TicketsDashboardPage() {
 
     const maxHoras = Math.max(...ranking.map((r) => r.horas_cap8h), 1);
 
+    const rankingOrdenado = useMemo(() => {
+        const factor = orden.dir === "asc" ? 1 : -1;
+        return [...ranking].sort((a, b) => {
+            if (orden.columna === "empresa") {
+                return a.empresa.localeCompare(b.empresa, "es") * factor;
+            }
+            const va = Number(a[orden.columna] ?? 0);
+            const vb = Number(b[orden.columna] ?? 0);
+            return (va - vb) * factor || a.empresa.localeCompare(b.empresa, "es");
+        });
+    }, [ranking, orden]);
+
+    /* Columnas del ranking: etiqueta, explicación y alineación */
+    const columnasRanking: {
+        clave: ColumnaRanking;
+        label: string;
+        ayuda: string;
+        alinear: "left" | "right";
+    }[] = [
+            { clave: "empresa", label: "Empresa", ayuda: "Empresa a la que pertenecen los tickets.", alinear: "left" },
+            { clave: "total_tickets", label: "Tickets", ayuda: "Tickets creados en el período.", alinear: "right" },
+            { clave: "tickets_cerrados", label: "Cerrados", ayuda: "De esos tickets, cuántos ya están cerrados.", alinear: "right" },
+            { clave: "horas_cap8h", label: "Horas est.", ayuda: "Horas de resolución sumadas, contando como máximo 8 h por ticket.", alinear: "right" },
+            { clave: "pct_resueltos_8h", label: "% ≤ 8h", ayuda: "Porcentaje de tickets resueltos en 8 horas o menos. Verde ≥ 85 %, amarillo ≥ 70 %, rojo bajo 70 %.", alinear: "right" },
+            { clave: "mediana_minutos", label: "Mediana", ayuda: "Tiempo de resolución medio: la mitad de los tickets se resolvió en menos que esto.", alinear: "right" },
+            { clave: "tickets_complejos", label: "Complejos", ayuda: "Tickets que tardaron más de 8 horas en resolverse.", alinear: "right" },
+        ];
+
     return (
-        <div className="min-h-screen bg-gray-50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <div>
+            <div className="space-y-4">
 
-                {/* ── Header ── */}
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
-                        Dashboard de Tickets
-                    </h1>
-                    <p className="text-sm text-gray-500 mt-1">
-                        Métricas de soporte por empresa — Ticketera RIDS
-                    </p>
-                </div>
-
-                {/* ── Filtros ── */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                    <div className="flex flex-wrap items-end gap-3">
-                        <div className="flex flex-col gap-1">
-                            <label className="text-xs text-gray-500">Período</label>
-                            <RangePicker
-                                value={[
-                                    fromDate ? dayjs(fromDate) : null,
-                                    toDate ? dayjs(toDate) : null,
-                                ]}
-                                onChange={(dates) => {
-                                    setFromDate(dates?.[0] ? dates[0].startOf("day").toISOString() : "");
-                                    setToDate(dates?.[1] ? dates[1].endOf("day").toISOString() : "");
-                                }}
-                                format="DD/MM/YYYY"
-                                allowClear
-                                placeholder={["Desde", "Hasta"]}
-                                presets={[
-                                    { label: "Este mes", value: [dayjs().startOf("month"), dayjs().endOf("month")] },
-                                    { label: "Mes anterior", value: [dayjs().subtract(1, "month").startOf("month"), dayjs().subtract(1, "month").endOf("month")] },
-                                    { label: "Últimos 3 meses", value: [dayjs().subtract(3, "month").startOf("month"), dayjs().endOf("month")] },
-                                    { label: "Últimos 6 meses", value: [dayjs().subtract(6, "month").startOf("month"), dayjs().endOf("month")] },
-                                ]}
-                            />
+                {/* ── Encabezado + filtros (una sola tarjeta) ── */}
+                <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4 shadow-sm backdrop-blur">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                        <div>
+                            <h2 className="m-0 text-lg font-bold text-slate-900">
+                                Tickets por empresa
+                            </h2>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                                Volumen, horas estimadas y tiempos de resolución por empresa.
+                            </p>
                         </div>
-                        <button
-                            onClick={() => void load()}
-                            disabled={state === "loading"}
-                            className="rounded-lg border border-gray-200 bg-white px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                        >
-                            {state === "loading" ? "Cargando..." : "Aplicar"}
-                        </button>
-                        {(fromDate || toDate) && (
+                        <div className="flex flex-wrap items-end gap-3">
+                            <div className="flex flex-col gap-1">
+                                <label className="text-xs font-semibold text-slate-600">Período</label>
+                                <RangePicker
+                                    value={[
+                                        fromDate ? dayjs(fromDate) : null,
+                                        toDate ? dayjs(toDate) : null,
+                                    ]}
+                                    onChange={(dates) => {
+                                        setFromDate(dates?.[0] ? dates[0].startOf("day").toISOString() : "");
+                                        setToDate(dates?.[1] ? dates[1].endOf("day").toISOString() : "");
+                                    }}
+                                    format="DD/MM/YYYY"
+                                    allowClear
+                                    placeholder={["Desde", "Hasta"]}
+                                    presets={[
+                                        { label: "Este mes", value: [dayjs().startOf("month"), dayjs().endOf("month")] },
+                                        { label: "Mes anterior", value: [dayjs().subtract(1, "month").startOf("month"), dayjs().subtract(1, "month").endOf("month")] },
+                                        { label: "Últimos 3 meses", value: [dayjs().subtract(3, "month").startOf("month"), dayjs().endOf("month")] },
+                                        { label: "Últimos 6 meses", value: [dayjs().subtract(6, "month").startOf("month"), dayjs().endOf("month")] },
+                                    ]}
+                                />
+                            </div>
                             <button
-                                onClick={() => { setFromDate(""); setToDate(""); setTimeout(() => void load(), 0); }}
-                                className="text-xs text-gray-400 hover:text-gray-600 underline"
+                                onClick={() => void load()}
+                                disabled={state === "loading"}
+                                className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:opacity-90 disabled:opacity-50"
                             >
-                                Limpiar
+                                {state === "loading" ? "Cargando..." : "Aplicar"}
                             </button>
-                        )}
+                            {(fromDate || toDate) && (
+                                <button
+                                    onClick={() => { setFromDate(""); setToDate(""); setTimeout(() => void load(), 0); }}
+                                    className="text-xs text-gray-400 hover:text-gray-600 underline"
+                                >
+                                    Limpiar
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -276,24 +339,62 @@ export default function TicketsDashboardPage() {
                 )}
 
                 {/* ── KPI Cards ── */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
                     {[
-                        { label: "Empresas activas", value: fmtNum(summary.totalEmpresas), sub: "con tickets" },
-                        { label: "Total tickets", value: fmtNum(summary.totalTickets), sub: "período seleccionado" },
-                        { label: "Horas estimadas", value: `${fmtNum(summary.totalHoras)}h`, sub: "cap 8h por ticket" },
-                        { label: "Tickets complejos", value: fmtNum(summary.totalComplejos), sub: "> 8h de resolución" },
+                        {
+                            label: "Empresas activas",
+                            value: fmtNum(summary.totalEmpresas),
+                            sub: "con tickets",
+                            icono: <ApartmentOutlined />,
+                            color: "bg-cyan-50 text-cyan-700",
+                            ayuda: "Empresas con al menos un ticket en el período.",
+                        },
+                        {
+                            label: "Total tickets",
+                            value: fmtNum(summary.totalTickets),
+                            sub: "período seleccionado",
+                            icono: <FileTextOutlined />,
+                            color: "bg-indigo-50 text-indigo-700",
+                            ayuda: "Tickets creados en el período (todas las empresas, o la elegida).",
+                        },
+                        {
+                            label: "Horas estimadas",
+                            value: `${fmtNum(summary.totalHoras)}h`,
+                            sub: "tope de 8 h por ticket",
+                            icono: <ClockCircleOutlined />,
+                            color: "bg-emerald-50 text-emerald-700",
+                            ayuda: "Suma del tiempo de resolución de cada ticket, contando como máximo 8 h por ticket para que los que quedan abiertos días no inflen el total.",
+                        },
+                        {
+                            label: "Tickets complejos",
+                            value: fmtNum(summary.totalComplejos),
+                            sub: "más de 8 h de resolución",
+                            icono: <ThunderboltOutlined />,
+                            color: "bg-amber-50 text-amber-700",
+                            ayuda: "Tickets que tardaron más de 8 horas en resolverse.",
+                        },
                     ].map((m) => (
-                        <div key={m.label} className="rounded-xl bg-white border border-gray-200 p-4">
-                            <div className="text-xs text-gray-500 mb-1">{m.label}</div>
-                            <div className="text-2xl font-semibold text-gray-900">{m.value}</div>
-                            <div className="text-xs text-gray-400 mt-0.5">{m.sub}</div>
+                        <div key={m.label} className="flex items-start gap-3 rounded-2xl border border-cyan-100 bg-white/90 p-4 shadow-sm">
+                            <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${m.color}`}>
+                                {m.icono}
+                            </span>
+                            <div className="min-w-0">
+                                <div className="mb-0.5 flex items-center gap-1 text-xs text-slate-500">
+                                    {m.label}
+                                    <Tooltip title={m.ayuda}>
+                                        <InfoCircleOutlined className="cursor-help text-slate-400" />
+                                    </Tooltip>
+                                </div>
+                                <div className="text-2xl font-semibold text-slate-900">{m.value}</div>
+                                <div className="mt-0.5 text-xs text-slate-400">{m.sub}</div>
+                            </div>
                         </div>
                     ))}
                 </div>
 
                 {/* ── Gráfico ── */}
-                <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-                    <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+                <div className="rounded-2xl border border-cyan-100 bg-white/90 shadow-sm overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-cyan-100 bg-gradient-to-r from-cyan-50/70 to-indigo-50/70">
                         <div>
                             <span className="text-sm font-medium text-gray-800">
                                 Tickets y horas por mes
@@ -303,6 +404,15 @@ export default function TicketsDashboardPage() {
                             </span>
                         </div>
                         <div className="flex items-center gap-2">
+                            {selectedEmpresa === "TODAS" && empresasUnicas.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setVerLeyenda((v) => !v)}
+                                    className="text-xs rounded-lg border border-cyan-200 bg-white px-2 py-1 text-cyan-700 hover:bg-cyan-50"
+                                >
+                                    {verLeyenda ? "Ocultar empresas" : `Ver empresas (${empresasUnicas.length})`}
+                                </button>
+                            )}
                             <select
                                 value={selectedEmpresa}
                                 onChange={(e) => setSelectedEmpresa(e.target.value)}
@@ -325,7 +435,7 @@ export default function TicketsDashboardPage() {
                     </div>
 
                     {/* Leyenda clickeable */}
-                    {state === "idle" && selectedEmpresa === "TODAS" && empresasUnicas.length > 0 && (
+                    {verLeyenda && state === "idle" && selectedEmpresa === "TODAS" && empresasUnicas.length > 0 && (
                         <div className="flex flex-wrap gap-3 px-5 pt-3 pb-1">
                             {empresasUnicas.map((emp) => (
                                 <span
@@ -353,7 +463,7 @@ export default function TicketsDashboardPage() {
                                 Sin datos para el período seleccionado
                             </div>
                         ) : (
-                            <div style={{ position: "relative", height: 240 }}>
+                            <div style={{ position: "relative", height: 320 }}>
                                 <canvas ref={chartRef} />
                             </div>
                         )}
@@ -361,13 +471,13 @@ export default function TicketsDashboardPage() {
                 </div>
 
                 {/* ── Ranking ── */}
-                <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-                    <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+                <div className="rounded-2xl border border-cyan-100 bg-white/90 shadow-sm overflow-hidden">
+                    <div className="flex items-center justify-between px-5 py-3 border-b border-cyan-100 bg-gradient-to-r from-cyan-50/70 to-indigo-50/70">
                         <span className="text-sm font-medium text-gray-800">
                             Ranking por empresa
                         </span>
-                        <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">
-                            {ranking.length} empresas
+                        <span className="text-xs bg-white text-cyan-700 border border-cyan-200 px-2 py-0.5 rounded-full">
+                            {ranking.length} empresas · clic en una fila para ver el detalle mensual
                         </span>
                     </div>
 
@@ -383,19 +493,43 @@ export default function TicketsDashboardPage() {
                         <div className="overflow-x-auto">
                             <table className="min-w-full text-sm">
                                 <thead>
-                                    <tr className="bg-gray-50 text-gray-500 text-xs">
-                                        <th className="text-left px-5 py-3 font-medium">Empresa</th>
-                                        <th className="text-right px-5 py-3 font-medium">Tickets</th>
-                                        <th className="text-right px-5 py-3 font-medium">Cerrados</th>
-                                        <th className="text-right px-5 py-3 font-medium">Horas est.</th>
-                                        <th className="text-right px-5 py-3 font-medium">% ≤ 8h</th>
-                                        <th className="text-right px-5 py-3 font-medium">Mediana</th>
-                                        <th className="text-right px-5 py-3 font-medium">Complejos</th>
-                                        <th className="px-5 py-3 font-medium w-40">Distribución</th>
+                                    <tr className="bg-slate-50 text-slate-600 text-xs border-b border-cyan-100">
+                                        {columnasRanking.map((col) => {
+                                            const activa = orden.columna === col.clave;
+                                            return (
+                                                <th
+                                                    key={col.clave}
+                                                    className={`px-5 py-3 font-semibold ${col.alinear === "right" ? "text-right" : "text-left"}`}
+                                                    aria-sort={activa ? (orden.dir === "asc" ? "ascending" : "descending") : "none"}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => cambiarOrden(col.clave)}
+                                                        className={`inline-flex items-center gap-1 hover:text-cyan-700 ${activa ? "text-cyan-700" : ""}`}
+                                                        title="Ordenar"
+                                                    >
+                                                        {col.label}
+                                                        <span className="inline-flex flex-col text-[8px] leading-[8px]">
+                                                            <CaretUpOutlined className={activa && orden.dir === "asc" ? "text-cyan-600" : "text-slate-300"} />
+                                                            <CaretDownOutlined className={activa && orden.dir === "desc" ? "text-cyan-600" : "text-slate-300"} />
+                                                        </span>
+                                                    </button>
+                                                    <Tooltip title={col.ayuda}>
+                                                        <InfoCircleOutlined className="ml-1 cursor-help text-slate-400" />
+                                                    </Tooltip>
+                                                </th>
+                                            );
+                                        })}
+                                        <th className="px-5 py-3 font-semibold w-40 text-left">
+                                            Distribución
+                                            <Tooltip title="Barra proporcional a las horas estimadas de la empresa frente a la que tiene más horas.">
+                                                <InfoCircleOutlined className="ml-1 cursor-help text-slate-400" />
+                                            </Tooltip>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {ranking.map((row) => {
+                                    {rankingOrdenado.map((row) => {
                                         const color = colorMap.get(row.empresa) ?? "#888";
                                         const barWidth = Math.round((row.horas_cap8h / maxHoras) * 100);
                                         const isOpen = expandedEmpresa === row.empresa;
@@ -404,11 +538,14 @@ export default function TicketsDashboardPage() {
                                         return (
                                             <React.Fragment key={row.id_empresa}>
                                                 <tr
-                                                    className="border-t border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer"
+                                                    className={`border-t border-cyan-50 transition-colors cursor-pointer ${isOpen ? "bg-cyan-50/70" : "hover:bg-cyan-50/50"}`}
                                                     onClick={() => setExpandedEmpresa(isOpen ? null : row.empresa)}
                                                 >
-                                                    <td className="px-5 py-3 font-medium text-gray-900">
+                                                    <td className="px-5 py-3 font-medium text-slate-900">
                                                         <span className="flex items-center gap-2">
+                                                            <RightOutlined
+                                                                className={`text-[10px] text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                                                            />
                                                             <span
                                                                 style={{ backgroundColor: color }}
                                                                 className="w-2 h-2 rounded-full shrink-0"
@@ -443,7 +580,7 @@ export default function TicketsDashboardPage() {
                                                     </td>
                                                     <td className="px-5 py-3">
                                                         <div className="flex items-center gap-2">
-                                                            <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden min-w-12">
+                                                            <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden min-w-12">
                                                                 <div
                                                                     style={{ width: `${barWidth}%`, backgroundColor: color }}
                                                                     className="h-full rounded-full"
@@ -455,9 +592,9 @@ export default function TicketsDashboardPage() {
 
                                                 {/* Detalle expandible por mes */}
                                                 {isOpen && detalle.length > 0 && (
-                                                    <tr className="bg-gray-50/60">
+                                                    <tr className="bg-cyan-50/40">
                                                         <td colSpan={8} className="px-5 pb-4">
-                                                            <div className="mt-2 rounded-xl border border-gray-200 bg-white overflow-hidden">
+                                                            <div className="mt-2 rounded-xl border border-cyan-100 bg-white overflow-hidden">
                                                                 <div className="px-4 py-3 border-b border-gray-100 text-sm font-medium text-gray-700">
                                                                     Detalle mensual — {row.empresa}
                                                                 </div>

@@ -27,6 +27,7 @@ import {
     EconnetListado,
     EconnetVacio,
     EconnetPaginacion,
+    ECONNET_OPCIONES_FILAS,
     econnetClases,
 } from "../components/econnet-ui/EconnetUI";
 
@@ -42,7 +43,6 @@ interface Servicio {
 
 type EstadoFiltro = "activos" | "inactivos" | "todos";
 
-const POR_PAGINA = 20;
 const SIN_CATEGORIA = "Sin categoría";
 
 function codigoServicio(id: number) {
@@ -69,6 +69,7 @@ export default function ServiciosPage() {
     const [categoriaFiltro, setCategoriaFiltro] = useState("Todas");
     const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>("activos");
     const [pagina, setPagina] = useState(1);
+    const [porPagina, setPorPagina] = useState(ECONNET_OPCIONES_FILAS[0]);
 
     const [showNuevo, setShowNuevo] = useState(false);
     const [servicioAEditar, setServicioAEditar] = useState<Servicio | null>(null);
@@ -146,11 +147,11 @@ export default function ServiciosPage() {
         return [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     }, [servicios, estadoFiltro, categoriaFiltro, query]);
 
-    const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+    const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
     const paginaActual = Math.min(pagina, totalPaginas);
     const visibles = filtrados.slice(
-        (paginaActual - 1) * POR_PAGINA,
-        paginaActual * POR_PAGINA
+        (paginaActual - 1) * porPagina,
+        paginaActual * porPagina
     );
 
     /* ================= ACCIONES ================= */
@@ -290,8 +291,8 @@ export default function ServiciosPage() {
         </div>
     );
 
-    const desde = filtrados.length === 0 ? 0 : (paginaActual - 1) * POR_PAGINA + 1;
-    const hasta = Math.min(paginaActual * POR_PAGINA, filtrados.length);
+    const desde = filtrados.length === 0 ? 0 : (paginaActual - 1) * porPagina + 1;
+    const hasta = Math.min(paginaActual * porPagina, filtrados.length);
 
     return (
         <EconnetPagina>
@@ -367,6 +368,11 @@ export default function ServiciosPage() {
                         totalPaginas={totalPaginas}
                         onCambiar={setPagina}
                         resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} servicios`}
+                        porPagina={porPagina}
+                        onPorPagina={(n) => {
+                            setPorPagina(n);
+                            setPagina(1);
+                        }}
                     />
                 }
             >

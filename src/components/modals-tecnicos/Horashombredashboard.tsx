@@ -16,7 +16,6 @@ import React, { useState, useMemo } from "react";
 import {
   ClockCircleOutlined,
   TeamOutlined,
-  BuildOutlined,
   FileDoneOutlined,
   SearchOutlined,
   CloseOutlined,
@@ -368,8 +367,6 @@ const EmpresaColumn: React.FC<{
   onRemove: () => void;
 }> = ({ empresa, tecnicoRows, colorScheme, maxHH, onRemove }) => {
   const [expanded, setExpanded] = useState<number | null>(null);
-  const totalV = tecnicoRows.reduce((s, r) => s + r.totalHorasVisitas, 0);
-  const totalR = tecnicoRows.reduce((s, r) => s + r.totalHorasRemotas, 0);
 
   return (
     <div style={{ width: "100%", height: "100%", background: T.surface, border: `2px solid ${colorScheme.accent}44`, borderRadius: 12, overflow: "hidden", boxShadow: "0 4px 16px rgba(0,0,0,.08)" }}>
@@ -397,16 +394,6 @@ const EmpresaColumn: React.FC<{
           {fmtH(empresa.totalHH)} h
         </div>
 
-        {/* Desglose */}
-        {[{ label: "Visitas", val: totalV }, { label: "Remotas", val: totalR }].map(({ label, val }) => (
-          <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-            <span style={{ fontSize: 11, color: T.textSub, width: 52, flexShrink: 0 }}>{label}</span>
-            <HBar pct={empresa.totalHH > 0 ? (val / empresa.totalHH) * 100 : 0} color={colorScheme.accent} h={4} />
-            <span style={{ fontSize: 11, fontWeight: 500, color: colorScheme.accent, width: 46, textAlign: "right", flexShrink: 0 }}>
-              {fmtH(val)} h
-            </span>
-          </div>
-        ))}
       </div>
 
       {/* Ranking técnicos */}
@@ -450,10 +437,9 @@ const EmpresaColumn: React.FC<{
 
               {isOpen && (
                 <div style={{ padding: "0 14px 12px", background: T.surface2, borderTop: `0.5px solid ${T.border}` }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6, paddingTop: 10, marginBottom: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 6, paddingTop: 10, marginBottom: 10 }}>
                     {[
                       { label: "H. visitas", val: `${fmtH(row.totalHorasVisitas)} h` },
-                      { label: "H. remotas", val: `${fmtH(row.totalHorasRemotas)} h` },
                       { label: "Tickets", val: fmtInt(row.tickets) },
                     ].map((k) => (
                       <div key={k.label} style={{ background: T.surface3, borderRadius: 6, padding: "6px 8px", textAlign: "center" }}>
@@ -538,7 +524,7 @@ const VistaGeneral: React.FC<{
                   <div style={{ width: 32, height: 32, borderRadius: "50%", background: avBg, color: avFg, fontSize: 11, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials(row.tecnico)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, color: T.text }}>{row.tecnico}</div>
-                    <div style={{ fontSize: 11, color: T.textMuted }}>{fmtInt(row.visitas ?? row.jornadas ?? 0)} vis · {fmtInt(row.remotas)} rem · {fmtInt(row.tickets)} tickets</div>
+                    <div style={{ fontSize: 11, color: T.textMuted }}>{fmtInt(row.visitas ?? row.jornadas ?? 0)} visitas · {fmtInt(row.tickets)} tickets</div>
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <div style={{ fontSize: 16, fontWeight: 600, color: T.accent }}>{fmtH(row.totalHorasHombre)} h</div>
@@ -556,8 +542,8 @@ const VistaGeneral: React.FC<{
           <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ borderBottom: `0.5px solid ${T.border}`, background: T.surface2 }}>
-                {["#", "Técnico", "H. visitas", "H. remotas", "Total H.H.", "Distribución", "Visitas", "Tickets"].map((h, i) => (
-                  <th key={h} style={{ padding: "8px 16px", textAlign: i >= 2 && i !== 5 ? "right" : "left", fontSize: 11, color: T.textMuted, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", width: h === "Distribución" ? 160 : h === "#" ? 32 : "auto" }}>
+                {["#", "Técnico", "H. visitas", "Total H.H.", "Distribución", "Visitas", "Tickets"].map((h, i) => (
+                  <th key={h} style={{ padding: "8px 16px", textAlign: i >= 2 && i !== 4 ? "right" : "left", fontSize: 11, color: T.textMuted, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", width: h === "Distribución" ? 160 : h === "#" ? 32 : "auto" }}>
                     {h}
                   </th>
                 ))}
@@ -578,7 +564,6 @@ const VistaGeneral: React.FC<{
                       </div>
                     </td>
                     <td style={{ padding: "10px 16px", textAlign: "right", color: T.visitas, fontVariantNumeric: "tabular-nums" }}>{fmtH(row.totalHorasVisitas)} h</td>
-                    <td style={{ padding: "10px 16px", textAlign: "right", color: T.remotas, fontVariantNumeric: "tabular-nums" }}>{fmtH(row.totalHorasRemotas)} h</td>
                     <td style={{ padding: "10px 16px", textAlign: "right", fontWeight: 600, color: T.text, fontVariantNumeric: "tabular-nums" }}>{fmtH(row.totalHorasHombre)} h</td>
                     <td style={{ padding: "10px 16px" }}><HBar pct={(row.totalHorasHombre / maxHH) * 100} color={T.accent} h={5} /></td>
                     <td style={{ padding: "10px 16px", textAlign: "right", color: T.textSub, fontVariantNumeric: "tabular-nums" }}>{fmtInt(row.visitas ?? row.jornadas ?? 0)}</td>
@@ -668,9 +653,8 @@ const HorasHombreDashboard: React.FC<{
 
       {/* KPIs */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10 }}>
-        <KpiCard label="Total H.H." value={`${fmtH(data.kpis.totalHorasHombre)} h`} sub="Visitas + remotas" icon={<ClockCircleOutlined />} color={T.accent} />
-        <KpiCard label="H. visitas" value={`${fmtH(data.kpis.totalHorasVisitas)} h`} sub="Registros completados" icon={<TeamOutlined />} color={T.visitas} />
-        <KpiCard label="H. remotas" value={`${fmtH(data.kpis.totalHorasRemotas)} h`} sub="Mantenciones remotas" icon={<BuildOutlined />} color={T.remotas} />
+        <KpiCard label="Total H.H." value={`${fmtH(data.kpis.totalHorasHombre)} h`} sub="Visitas completadas" icon={<ClockCircleOutlined />} color={T.accent} />
+        <KpiCard label="Visitas" value={fmtInt(data.kpis.totalVisitas ?? 0)} sub="Registros completados" icon={<TeamOutlined />} color={T.visitas} />
         <KpiCard label="Tickets" value={fmtInt(data.kpis.totalTickets)} sub="No suman horas" icon={<FileDoneOutlined />} color={T.textSub} />
         <KpiCard label="Técnicos" value={String(data.kpis.tecnicosConActividad)} sub="Con actividad" icon={<TeamOutlined />} color={T.success} />
       </div>

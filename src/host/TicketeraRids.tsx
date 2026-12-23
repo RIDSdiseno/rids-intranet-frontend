@@ -1593,9 +1593,9 @@ export default function TicketeraRids() {
 
     // Renderizamos el componente principal con el resumen de SLA, los filtros, la lista de tickets y las acciones disponibles. Utilizamos componentes de Ant Design para la interfaz y aplicamos estilos personalizados para mejorar la apariencia.
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div>
             {notificationContextHolder}
-            <div className="max-w-[1400px] mx-auto px-4 md:px-6 py-4">
+            <div className="w-full">
                 <div className="mb-5 space-y-2">
                     <div className="flex justify-between items-center mb-4">
 

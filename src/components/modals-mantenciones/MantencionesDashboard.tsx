@@ -8,7 +8,8 @@ import {
 } from "./mantencionesRemotasApi";
 import Chart from "chart.js/auto";
 
-import { DatePicker } from "antd";
+import { DatePicker, Select, Tooltip } from "antd";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import "dayjs/locale/es";
@@ -80,6 +81,14 @@ export default function MantencionesDashboardTab({
         totalHoras: 0,
     });
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+    /* Año elegido en el filtro ("" = todos o un rango personalizado) */
+    const [anio, setAnio] = useState<string>("");
+    /* Desde el año siguiente al actual hasta 2025 (primer año con datos que se muestra) */
+    const opcionesAnio = useMemo(() => {
+        const desde = dayjs().year() + 1;
+        const hasta = 2025;
+        return Array.from({ length: desde - hasta + 1 }, (_, i) => String(desde - i));
+    }, []);
     const [selectedEmpresa, setSelectedEmpresa] = useState<string>("TODAS");
 
     const [expandedEmpresa, setExpandedEmpresa] = useState<string | null>(null);
@@ -309,12 +318,38 @@ export default function MantencionesDashboardTab({
             <div className="rounded-2xl border border-gray-200 bg-white p-4">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
                     <div className="flex flex-col gap-1 w-full sm:w-auto">
+                        <label className="text-xs text-gray-500">Año</label>
+
+                        <Select
+                            value={anio}
+                            onChange={(valor: string) => {
+                                setAnio(valor);
+                                const rango: [Dayjs, Dayjs] | null = valor
+                                    ? [
+                                        dayjs(`${valor}-01-01`).startOf("year"),
+                                        dayjs(`${valor}-01-01`).endOf("year"),
+                                    ]
+                                    : null;
+                                setDateRange(rango);
+                                void load(rango);
+                            }}
+                            disabled={state === "loading"}
+                            options={[
+                                { value: "", label: "Todos los años" },
+                                ...opcionesAnio.map((a) => ({ value: a, label: a })),
+                            ]}
+                            className="w-full sm:w-[160px]"
+                        />
+                    </div>
+
+                    <div className="flex flex-col gap-1 w-full sm:w-auto">
                         <label className="text-xs text-gray-500">Rango de fechas</label>
 
                         <RangePicker
                             value={dateRange}
                             onChange={(dates) => {
                                 setDateRange(dates as [Dayjs | null, Dayjs | null] | null);
+                                setAnio("");
                             }}
                             presets={DATE_RANGE_PRESETS}
                             format="DD-MM-YYYY"
@@ -332,10 +367,11 @@ export default function MantencionesDashboardTab({
                         {state === "loading" ? "Cargando..." : "Aplicar"}
                     </button>
 
-                    {dateRange && (
+                    {(dateRange || anio) && (
                         <button
                             onClick={() => {
                                 setDateRange(null);
+                                setAnio("");
                                 void load(null);
                             }}
                             className="w-full sm:w-auto text-xs text-gray-400 hover:text-gray-700 underline"
@@ -348,23 +384,56 @@ export default function MantencionesDashboardTab({
             </div>
 
             {/* ── Métricas ── */}
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-                {[
-                    {
-                        label: isCliente ? "Empresa" : "Empresas",
-                        value: isCliente ? "1" : fmtNum(summary.empresas),
-                    },
-                    { label: "Total sesiones", value: fmtNum(summary.totalSesiones) },
-                    { label: "Total minutos", value: fmtNum(summary.totalMinutos) },
-                    { label: "Total horas", value: fmtNum(summary.totalHoras) },
-                    {
-                        label: "Prom. min/mes",
-                        value: fmtNum(items.reduce((acc, r) => acc + Number(r.promedio_minutos_mes || 0), 0)),
-                        sub: "por empresa",
-                    },
-                ].map((m) => (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                {(() => {
+                    /* Suma de los promedios mensuales de cada empresa = minutos de un mes típico */
+                    const promMinMes = items.reduce((acc, r) => acc + Number(r.promedio_minutos_mes || 0), 0);
+                    const alcance = isCliente ? "tu empresa" : "todas las empresas";
+
+                    return [
+                        {
+                            label: isCliente ? "Empresa" : "Empresas",
+                            value: isCliente ? "1" : fmtNum(summary.empresas),
+                            ayuda: isCliente
+                                ? "Empresa a la que corresponden las sesiones mostradas."
+                                : "Empresas con al menos una sesión remota en el período filtrado.",
+                        },
+                        {
+                            label: "Total sesiones",
+                            value: fmtNum(summary.totalSesiones),
+                            ayuda: "Cantidad de sesiones remotas (TeamViewer) registradas en el período filtrado.",
+                        },
+                        {
+                            label: "Total minutos",
+                            value: fmtNum(summary.totalMinutos),
+                            ayuda: "Suma de la duración de todas las sesiones del período, en minutos.",
+                        },
+                        {
+                            label: "Total horas",
+                            value: fmtNum(summary.totalHoras),
+                            ayuda: "El total de minutos expresado en horas completas (sin contar los minutos sobrantes).",
+                        },
+                        {
+                            label: "Prom. min/mes",
+                            value: fmtNum(promMinMes),
+                            sub: alcance,
+                            ayuda: `Minutos de soporte remoto en un mes típico, considerando ${alcance}: suma del promedio mensual de minutos de cada empresa.`,
+                        },
+                        {
+                            label: "Prom. horas/mes",
+                            value: formatMinutesToHours(promMinMes),
+                            sub: alcance,
+                            ayuda: `El mismo promedio mensual, expresado en horas y minutos (${fmtNum(promMinMes)} min).`,
+                        },
+                    ];
+                })().map((m) => (
                     <div key={m.label} className="rounded-xl bg-gray-50 border border-gray-100 p-4">
-                        <div className="text-xs text-gray-500 mb-1">{m.label}</div>
+                        <div className="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                            {m.label}
+                            <Tooltip title={m.ayuda}>
+                                <InfoCircleOutlined className="text-gray-400 cursor-help" />
+                            </Tooltip>
+                        </div>
                         <div className="text-2xl font-medium text-gray-900">{m.value}</div>
                         {m.sub && <div className="text-xs text-gray-400 mt-0.5">{m.sub}</div>}
                     </div>

@@ -20,6 +20,7 @@ const EquiposPage = lazy(() => import("./host/EquiposPage"));
 const MantencionesGeneralesPage = lazy(() => import("./components/modals-equipos/mant-general-page/MantencionesGeneralesPage"));
 const DashboardAgentesPage = lazy(() => import("./components/modals-equipos/dashboard-agentes/DashboardAgentesPage"));
 const AdicionalesPage = lazy(() => import("./components/modals-equipos/adicionales/AdicionalesPage"));
+const InventarioIAPage = lazy(() => import("./components/modals-equipos/inventario-ia/InventarioIAPage"));
 const TicketsPage = lazy(() => import("./host/Ticket"));
 const EmpresasPage = lazy(() => import("./host/EmpresasPage"));
 const ReportesPage = lazy(() => import("./host/Reportes"));
@@ -45,6 +46,7 @@ const HelpdeskConfigPage = lazy(() => import("./components/modals-ticketera/conf
 const MantencionesRemotasPage = lazy(() => import("./host/MantencionesRemotasPage"));
 const AgendaPage = lazy(() => import("./host/AgendaPage"));
 const TecnicosPage = lazy(() => import("./host/TecnicosPage"));
+const HorasVisitaPage = lazy(() => import("./host/HorasVisitaPage"));
 
 const LoginPage = lazy(() => import("./host/login"));
 const ForgotPasswordPage = lazy(() => import("./host/ForgotPassword"));
@@ -165,14 +167,14 @@ function AppLayout() {
       <Header />
 
       {/* El contenido principal conserva su propio scroll. */}
-      <div className="relative min-w-0 flex-1 overflow-y-auto bg-white">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-white">
         {canUseHerramientasInternas && (
           <div className="fixed right-5 top-5 z-[70] sm:right-7">
             <RecordatoriosCampana />
           </div>
         )}
 
-        <main className="app-content-zoom">
+        <main className="app-content-zoom flex-1">
           <Suspense
             fallback={
               <div className="p-6">
@@ -237,6 +239,7 @@ export default function App() {
               <Route path="/servicios" element={<ServiciosPage />} />
               <Route path="/bitacora-tecnico" element={<BitacoraTecnicoPage />} />
               <Route path="/leypd" element={<LeypdPage />} />
+              <Route path="/inventario-ia" element={<InventarioIAPage />} />
             </Route>
 
             {/* ── Solo ADMIN y ADMINISTRACION ──────────────────────────── */}
@@ -274,6 +277,7 @@ export default function App() {
             {/* ── Técnicos ─────────────────────────────────────────────── */}
             <Route element={<RoleRoute allowedRoles={["ADMIN", "ADMINISTRACION", "TECNICO", "VENTAS"]} />}>
               <Route path="/tecnicos" element={<TecnicosPage />} />
+              <Route path="/horas-visita" element={<HorasVisitaPage />} />
             </Route>
 
             {/* ── Helpdesk — todos + CLIENTE ───────────────────────────── */}

@@ -32,9 +32,7 @@ import {
   EyeInvisibleOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "../components/hooks/useAuth";
-import { http } from "../service/http";
-import HorasHombreDashboard from "../components/modals-tecnicos/Horashombredashboard";
-import type { HorasTecnicosDashboardData } from "../components/modals-tecnicos/Horashombredashboard";
+import { api } from "../api/api";
 
 type Tecnico = {
   id_tecnico: number;
@@ -46,30 +44,6 @@ type Tecnico = {
   cargo?: string | null;
 };
 
-function getCurrentMonthKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function getMonthRangeFromKey(monthKey: string) {
-  const [yearStr, monthStr] = monthKey.split("-");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month)) return getMonthRangeFromKey(getCurrentMonthKey());
-  const from = `${year}-${String(month).padStart(2, "0")}-01`;
-  const next = new Date(year, month, 1);
-  const to = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
-  return { from, to };
-}
-
-function formatMonthTitle(monthKey: string) {
-  const [year, month] = monthKey.split("-");
-  const d = new Date(Number(year), Number(month) - 1, 1);
-  if (Number.isNaN(d.getTime())) return monthKey;
-  return d.toLocaleDateString("es-CL", { month: "long", year: "numeric" });
-}
-
-type TecnicosTab = "lista" | "horas";
 
 const ROLES_VISIBLES = ["ADMINISTRACION", "ADMIN", "TECNICO", "VENTAS"];
 
@@ -181,11 +155,6 @@ const TecnicosPage: React.FC = () => {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const pageSize = 10;
   const [page, setPage] = useState(1);
-  const [activeTab, setActiveTab] = useState<TecnicosTab>("lista");
-  const [horasData, setHorasData] = useState<HorasTecnicosDashboardData | null>(null);
-  const [horasLoading, setHorasLoading] = useState(false);
-  const [horasError, setHorasError] = useState<string | null>(null);
-  const [horasMonth, setHorasMonth] = useState(getCurrentMonthKey());
 
   const [notice, setNotice] = useState<{
     type: "success" | "error" | "warning";
@@ -199,8 +168,6 @@ const TecnicosPage: React.FC = () => {
 
   const [mostrarPasswordNueva, setMostrarPasswordNueva] = useState(false);
   const [mostrarPasswordConfirmacion, setMostrarPasswordConfirmacion] = useState(false);
-
-  const horasRange = useMemo(() => getMonthRangeFromKey(horasMonth), [horasMonth]);
 
   const tecnicosFiltrados = useMemo(
     () =>
@@ -223,24 +190,13 @@ const TecnicosPage: React.FC = () => {
   const fetchTecnicos = useCallback(async () => {
     try {
       setLoading(true); setError(null);
-      const res = await http.get("/tecnicos/usuarios", { params: { status: filtroStatus } });
+      const res = await api.get("/tecnicos/usuarios", { params: { status: filtroStatus } });
       setTecnicos(Array.isArray(res.data) ? res.data : []);
     } catch (err: any) { setError(err?.message || "Error al cargar técnicos"); }
     finally { setLoading(false); }
   }, [filtroStatus]);
 
-  const fetchHorasDashboard = useCallback(async () => {
-    try {
-      setHorasLoading(true); setHorasError(null);
-      const { data } = await http.get("/tecnicos/dashboard/horas-hombre", { params: { from: horasRange.from, to: horasRange.to } });
-      setHorasData(data?.data ?? null);
-    } catch (err: any) {
-      setHorasError(err?.response?.data?.message || err?.message || "Error al cargar dashboard");
-    } finally { setHorasLoading(false); }
-  }, [horasRange.from, horasRange.to]);
-
   useEffect(() => { fetchTecnicos(); }, [fetchTecnicos]);
-  useEffect(() => { if (activeTab !== "horas") return; fetchHorasDashboard(); }, [activeTab, fetchHorasDashboard]);
   useEffect(() => { setPage((p) => Math.min(p, totalPages)); }, [totalPages]);
 
   const onClickEdit = (t: Tecnico) => {
@@ -259,7 +215,7 @@ const TecnicosPage: React.FC = () => {
     try {
       setGuardando(true);
 
-      await http.put(`/tecnicos/${editando.id_tecnico}`, {
+      await api.put(`/tecnicos/${editando.id_tecnico}`, {
         nombre: formNombre.trim(),
         email: formEmail.trim().toLowerCase(),
         status: formStatus,
@@ -291,7 +247,7 @@ const TecnicosPage: React.FC = () => {
     try {
       setDeletingId(t.id_tecnico);
 
-      await http.delete(`/tecnicos/${t.id_tecnico}`);
+      await api.delete(`/tecnicos/${t.id_tecnico}`);
 
       await fetchTecnicos();
 
@@ -327,7 +283,7 @@ const TecnicosPage: React.FC = () => {
     try {
       setGuardandoNuevo(true);
 
-      await http.post("/tecnicos", {
+      await api.post("/tecnicos", {
         nombre: newNombre.trim(),
         email: newEmail.trim().toLowerCase(),
         password: newPassword,
@@ -418,7 +374,7 @@ const TecnicosPage: React.FC = () => {
     try {
       setGuardandoPassword(true);
 
-      await http.put(`/tecnicos/${passwordTecnico.id_tecnico}/password`, {
+      await api.put(`/tecnicos/${passwordTecnico.id_tecnico}/password`, {
         password: cleanPassword,
       });
 
@@ -440,49 +396,30 @@ const TecnicosPage: React.FC = () => {
   // ── RENDER ──────────────────────────────────────────────────────────────────
 
   return (
-    /*
-      CAMBIO CLAVE: reemplaza el gradiente blanco:
-        ANTES: bg-gradient-to-b from-white via-white to-cyan-50
-        AHORA: bg-[var(--color-bg)]
-      Usa la variable CSS que cambia automáticamente entre temas.
-      En modo claro --color-bg = #f8fafc (prácticamente igual al blanco anterior).
-    */
-    <div
-      className="min-h-screen w-full"
-      style={{ backgroundColor: "var(--color-bg)" }}
-    >
-      <div className="mx-auto max-w-screen-2xl px-3 pt-14 pb-10 sm:px-5 sm:pt-6 lg:px-8">
+    <div className="pagina-fondo-completo relative w-full overflow-hidden bg-gradient-to-b from-white via-white to-cyan-50">
+      {/* Fondo decorativo (mismo de Visitas, Mantenciones, Tickets, Home y PickUP) */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-0 [background:radial-gradient(circle_at_1px_1px,rgba(14,165,233,0.08)_1px,transparent_0)_0_0/22px_22px]" />
+        <div className="absolute -top-32 -left-32 w-[60vw] max-w-[520px] aspect-square rounded-full blur-3xl bg-gradient-to-br from-cyan-200 to-indigo-200 opacity-40" />
+        <div className="absolute -bottom-40 -right-40 w-[65vw] max-w-[560px] aspect-square rounded-full blur-3xl bg-gradient-to-tr from-fuchsia-200 to-cyan-200 opacity-40" />
+      </div>
+
+      <div className="mx-auto w-full max-w-[1600px] px-3 pt-14 pb-10 sm:px-4 sm:pt-6 md:px-6 lg:px-8">
 
         {/* Header de página */}
-        <div className="mb-5 rounded-2xl border border-cyan-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur-xl sm:px-6 sm:py-5">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <div className="relative mb-5 overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur-xl sm:px-6 sm:py-5">
+          <div className="pointer-events-none absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
+          <h1 className="relative text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             Técnicos{" "}
             <span className="bg-gradient-to-r from-cyan-600 to-indigo-600 bg-clip-text text-transparent">
               RIDS.CL
             </span>
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Gestión de usuarios técnicos del sistema.</p>
+          <p className="relative mt-1 text-sm text-slate-500">Gestión de usuarios técnicos del sistema.</p>
         </div>
 
-        {/* Tabs */}
-        <div className="mb-5 inline-flex rounded-2xl border border-cyan-200 bg-white p-1 shadow-sm">
-          {(["lista", "horas"] as TecnicosTab[]).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${activeTab === tab
-                ? "bg-cyan-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-cyan-50"
-                }`}
-            >
-              {tab === "lista" ? "Lista de técnicos" : "Horas hombre"}
-            </button>
-          ))}
-        </div>
-
-        {/* ════ TAB LISTA ════ */}
-        {activeTab === "lista" && (
+        {/* ════ LISTA DE TÉCNICOS ════ */}
+        {(
           <div className="rounded-2xl border border-cyan-200 bg-white shadow-sm overflow-hidden">
 
             {/* Toolbar */}
@@ -796,35 +733,6 @@ const TecnicosPage: React.FC = () => {
           </div>
         )}
 
-        {/* ════ TAB HORAS ════ */}
-        {activeTab === "horas" && (
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-cyan-200 bg-white px-4 py-4 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-800">Dashboard de horas hombre</h2>
-                  <p className="mt-0.5 text-xs text-slate-500">Visitas completadas + mantenciones remotas.</p>
-                </div>
-                <div>
-                  <div className="text-xs font-semibold text-slate-500">Mes</div>
-                  <input
-                    type="month"
-                    value={horasMonth}
-                    onChange={(e) => setHorasMonth(e.target.value)}
-                    className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="text-xs text-slate-500">
-                  Período:{" "}
-                  <span className="font-semibold text-slate-700 capitalize">
-                    {formatMonthTitle(horasMonth)}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <HorasHombreDashboard data={horasData} loading={horasLoading} error={horasError} />
-          </div>
-        )}
       </div>
 
       {/* ════ MODAL CREAR ════ */}

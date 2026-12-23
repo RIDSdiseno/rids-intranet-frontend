@@ -11,7 +11,7 @@ import { Select } from "antd";
 import { PlusOutlined, BuildOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import type { EntidadGestioo, MonedaCotizacion, OrigenEntidadGestioo } from "../../comun/types";
 import { EstadoCotizacionGestioo, TipoCotizacionGestioo } from "../../comun/types";
-import { estadoConfig } from "../../comun/utils";
+import { estadoConfig, formatearRut, validarRut } from "../../comun/utils";
 import InputDecimal from "../../comun/InputDecimal";
 import { AvisoDolarDelDia, type DolarDelDia } from "../../comun/DolarDelDia";
 
@@ -203,85 +203,106 @@ export const BloqueClienteCotizacion: React.FC<BloqueClienteProps> = ({
                 )}
 
                 {/* Datos de la entidad: editables (Editar) o tarjeta informativa (Crear) */}
-                {entidadSeleccionada && onCambiarDatoEntidad ? (
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
-                        <p className="mb-2 text-xs font-medium text-cyan-800">
-                            Datos de la entidad (se actualizan al guardar la cotización)
-                        </p>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div className="md:col-span-2">
-                                <label className={claseEtiqueta}>
-                                    Razón social <span className="text-rose-500">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    value={entidadSeleccionada.nombre || ""}
-                                    onChange={(e) => onCambiarDatoEntidad("nombre", e.target.value)}
-                                    className={claseCampo}
-                                    placeholder="Nombre de la entidad"
-                                />
-                            </div>
-                            <div>
-                                <label className={claseEtiqueta}>RUT</label>
-                                <input
-                                    type="text"
-                                    value={entidadSeleccionada.rut || ""}
-                                    onChange={(e) => onCambiarDatoEntidad("rut", e.target.value)}
-                                    className={claseCampo}
-                                    placeholder="00.000.000-0"
-                                />
-                            </div>
-                            <div>
-                                <label className={claseEtiqueta}>
-                                    Origen <span className="text-rose-500">*</span>
-                                </label>
-                                <select
-                                    value={entidadSeleccionada.origen || ""}
-                                    onChange={(e) => {
-                                        const valor = e.target.value as OrigenEntidadGestioo | "";
-                                        onCambiarDatoEntidad("origen", valor === "" ? null : valor);
-                                    }}
-                                    className={claseCampo}
-                                >
-                                    <option value="">Seleccionar origen</option>
-                                    <option value="RIDS">RIDS</option>
-                                    <option value="ECONNET">ECONNET</option>
-                                    <option value="OTRO">OTRO</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className={claseEtiqueta}>Correo electrónico</label>
-                                <input
-                                    type="email"
-                                    value={entidadSeleccionada.correo || ""}
-                                    onChange={(e) => onCambiarDatoEntidad("correo", e.target.value)}
-                                    className={claseCampo}
-                                    placeholder="cliente@empresa.com"
-                                />
-                            </div>
-                            <div>
-                                <label className={claseEtiqueta}>Teléfono</label>
-                                <input
-                                    type="text"
-                                    value={entidadSeleccionada.telefono || ""}
-                                    onChange={(e) => onCambiarDatoEntidad("telefono", e.target.value)}
-                                    className={claseCampo}
-                                    placeholder="+56 9 1234 5678"
-                                />
-                            </div>
-                            <div className="md:col-span-2">
-                                <label className={claseEtiqueta}>Dirección</label>
-                                <input
-                                    type="text"
-                                    value={entidadSeleccionada.direccion || ""}
-                                    onChange={(e) => onCambiarDatoEntidad("direccion", e.target.value)}
-                                    className={claseCampo}
-                                    placeholder="Av. Principal 123, Ciudad"
-                                />
+                {entidadSeleccionada && onCambiarDatoEntidad ? (() => {
+                    // Misma regla que los modales de entidad: nombre obligatorio; RUT opcional,
+                    // pero si se escribe debe ser válido. Guardar también lo revisa (validarCotizacion).
+                    const rutTexto = String(entidadSeleccionada.rut ?? "").trim();
+                    const errorNombre = !String(entidadSeleccionada.nombre ?? "").trim()
+                        ? "El nombre es obligatorio"
+                        : null;
+                    const errorRut =
+                        rutTexto && !validarRut(formatearRut(rutTexto))
+                            ? "RUT no válido. Verifique el dígito verificador."
+                            : null;
+                    const claseCampoError =
+                        "w-full px-3 py-2 text-sm rounded-xl bg-white border border-rose-300 text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-300 transition";
+
+                    return (
+                        <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+                            <p className="mb-2 text-xs font-medium text-cyan-800">
+                                Datos de la entidad (se actualizan al guardar la cotización)
+                            </p>
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <div className="md:col-span-2">
+                                    <label className={claseEtiqueta}>
+                                        Razón social <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={entidadSeleccionada.nombre || ""}
+                                        onChange={(e) => onCambiarDatoEntidad("nombre", e.target.value)}
+                                        className={errorNombre ? claseCampoError : claseCampo}
+                                        placeholder="Nombre de la entidad"
+                                    />
+                                    {errorNombre && <p className="mt-1 text-xs text-rose-600">{errorNombre}</p>}
+                                </div>
+                                <div>
+                                    <label className={claseEtiqueta}>RUT</label>
+                                    <input
+                                        type="text"
+                                        value={rutTexto ? formatearRut(rutTexto) : ""}
+                                        onChange={(e) => onCambiarDatoEntidad("rut", formatearRut(e.target.value))}
+                                        className={errorRut ? claseCampoError : claseCampo}
+                                        placeholder="00.000.000-0"
+                                    />
+                                    {errorRut ? (
+                                        <p className="mt-1 text-xs text-rose-600">{errorRut}</p>
+                                    ) : (
+                                        <p className="mt-1 text-xs text-slate-500">Opcional</p>
+                                    )}
+                                </div>
+                                <div>
+                                    <label className={claseEtiqueta}>
+                                        Origen <span className="text-rose-500">*</span>
+                                    </label>
+                                    <select
+                                        value={entidadSeleccionada.origen || ""}
+                                        onChange={(e) => {
+                                            const valor = e.target.value as OrigenEntidadGestioo | "";
+                                            onCambiarDatoEntidad("origen", valor === "" ? null : valor);
+                                        }}
+                                        className={claseCampo}
+                                    >
+                                        <option value="">Seleccionar origen</option>
+                                        <option value="RIDS">RIDS</option>
+                                        <option value="ECONNET">ECONNET</option>
+                                        <option value="OTRO">OTRO</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className={claseEtiqueta}>Correo electrónico</label>
+                                    <input
+                                        type="email"
+                                        value={entidadSeleccionada.correo || ""}
+                                        onChange={(e) => onCambiarDatoEntidad("correo", e.target.value)}
+                                        className={claseCampo}
+                                        placeholder="cliente@empresa.com"
+                                    />
+                                </div>
+                                <div>
+                                    <label className={claseEtiqueta}>Teléfono</label>
+                                    <input
+                                        type="text"
+                                        value={entidadSeleccionada.telefono || ""}
+                                        onChange={(e) => onCambiarDatoEntidad("telefono", e.target.value)}
+                                        className={claseCampo}
+                                        placeholder="+56 9 1234 5678"
+                                    />
+                                </div>
+                                <div className="md:col-span-2">
+                                    <label className={claseEtiqueta}>Dirección</label>
+                                    <input
+                                        type="text"
+                                        value={entidadSeleccionada.direccion || ""}
+                                        onChange={(e) => onCambiarDatoEntidad("direccion", e.target.value)}
+                                        className={claseCampo}
+                                        placeholder="Av. Principal 123, Ciudad"
+                                    />
+                                </div>
                             </div>
                         </div>
-                    </div>
-                ) : (
+                    );
+                })() : (
                     entidadSeleccionada && (
                         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
                             <div className="flex items-start gap-2">

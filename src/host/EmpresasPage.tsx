@@ -57,7 +57,6 @@ import EmpresaDetailsModal from "../components/modals-empresa/EmpresaDetailsModa
 import FichaEmpresaModal from "../components/modals-empresa/FichaEmpresaModal";
 import CrearEmpresaModal from "../components/modals-empresa/CrearEmpresa";
 import EmpresasHistorial from "../components/modals-empresa/EmpresasHistorial";
-import EmpresasInventarioIA from "../components/modals-empresa/EmpresasInventarioIA";
 import ManualesTab from "../components/modals-empresa/ManualesPage";
 
 import GruposEmpresaModal from "../components/modals-empresa/grupos/GruposEmpresaModal";
@@ -1986,8 +1985,7 @@ type EmpresaTab =
   | "overview"
   | "companies"
   | "manuales"
-  | "historial"
-  | "inventarioIA";
+  | "historial";
 
 function isRefreshableStat(s: Stat): s is RefreshableStat {
   return "onRefresh" in s && typeof (s as RefreshableStat).onRefresh === "function";
@@ -2827,7 +2825,6 @@ const EmpresasPage: React.FC = () => {
               { key: "companies" as const, label: "Empresas" },
               { key: "manuales" as const, label: "Manuales" },
               { key: "historial" as const, label: "Historial" },
-              { key: "inventarioIA" as const, label: "Inventario IA" },
             ].map((tab) => (
               <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
                 className={`px-6 py-2 rounded-lg font-medium text-sm transition-all duration-300 ${activeTab === tab.key ? "bg-cyan-700 text-white shadow-md" : "text-slate-600 hover:text-slate-800 hover:bg-slate-100"}`}>
@@ -3505,14 +3502,6 @@ const EmpresasPage: React.FC = () => {
             <motion.div className="bg-white rounded-xl shadow-md p-6 border border-slate-100"
               initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
               <EmpresasHistorial endpoint="/audit/empresas" />
-            </motion.div>
-          )}
-
-          {/* ========== INVENTARIO IA ========== */}
-          {activeTab === "inventarioIA" && (
-            <motion.div className="bg-white rounded-xl shadow-md p-6 border border-slate-100"
-              initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
-              <EmpresasInventarioIA />
             </motion.div>
           )}
         </main>

@@ -30,7 +30,7 @@ import CreateVisitaModal, {
   type VisitaForEdit,
 } from "../components/modals-visitas/CreateVisitaModal";
 
-import VisitasDashboardModal, { VisitasDashboardInline } from "../components/modals-visitas/VisitasDashboard";
+import VisitasDashboardModal from "../components/modals-visitas/VisitasDashboard";
 import ExportVisitasExcelModal from "../components/modals-visitas/ExportVisitasExel";
 
 import { useAuth } from "../components/hooks/useAuth";
@@ -315,7 +315,7 @@ const VisitasPage: React.FC = () => {
   const [openExportExcel, setOpenExportExcel] = useState(false);
 
   const [activeTab, setActiveTab] =
-    useState<"agenda" | "lista" | "dashboard">("agenda");
+    useState<"agenda" | "lista">("agenda");
 
   const [tecnicosExpandidos, setTecnicosExpandidos] =
     useState<Set<number>>(new Set());
@@ -773,8 +773,8 @@ const VisitasPage: React.FC = () => {
   return (
     <div
       className="
-    visitas-page
-    min-h-screen relative overflow-hidden
+        visitas-page
+    pagina-fondo-completo relative overflow-hidden
     bg-gradient-to-b from-white via-white to-cyan-50
   "
     >
@@ -786,7 +786,7 @@ const VisitasPage: React.FC = () => {
       </div>
 
       {/* Hero / Toolbar */}
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-7xl mx-auto w-full">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-[1600px] mx-auto w-full">
         <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm">
           <div className="absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
           <div className="relative p-4 sm:p-6 md:p-8">
@@ -821,16 +821,6 @@ const VisitasPage: React.FC = () => {
                   }`}
               >
                 Lista de atenciones y visitas
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("dashboard")}
-                className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-all ${activeTab === "dashboard"
-                  ? "bg-white border border-b-white border-cyan-200 text-cyan-700 -mb-px"
-                  : "text-slate-500 hover:text-cyan-600"
-                  }`}
-              >
-                Dashboard
               </button>
             </div>
 
@@ -1247,7 +1237,7 @@ const VisitasPage: React.FC = () => {
 
       {/* Lista responsiva: Cards (mobile) / Tabla (md+) */}
       {activeTab === "lista" && (
-        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-7xl mx-auto w-full">
+        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-[1600px] mx-auto w-full">
           {/* Cards (mobile) */}
           <section className="md:hidden space-y-3 mt-4" aria-live="polite" aria-busy={loading ? "true" : "false"}>
             {loading && (
@@ -1467,7 +1457,7 @@ const VisitasPage: React.FC = () => {
       )}
 
       {activeTab === "agenda" && (
-        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-7xl mx-auto w-full">
+        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-[1600px] mx-auto w-full">
           <section className="mt-4 space-y-4">
             {/* Error */}
             {errorResumenDia && (
@@ -2180,12 +2170,6 @@ const VisitasPage: React.FC = () => {
               )}
           </section>
         </main>
-      )}
-
-      {activeTab === "dashboard" && (
-        <div className="px-3 sm:px-4 md:px-6 lg:px-8 pb-10 max-w-7xl mx-auto w-full mt-4">
-          <VisitasDashboardInline />
-        </div>
       )}
 
       {/* Modales */}

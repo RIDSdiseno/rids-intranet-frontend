@@ -214,17 +214,27 @@ export function EconnetVacio({ texto }: { texto: string }) {
 /* ======================================
    PAGINACIÓN (pie del listado)
 ====================================== */
+/** Opciones de «Filas por página», las mismas de Cotizaciones */
+export const ECONNET_OPCIONES_FILAS = [15, 30, 50];
+
 export function EconnetPaginacion({
     pagina,
     totalPaginas,
     onCambiar,
     resumen,
+    porPagina,
+    onPorPagina,
+    opcionesFilas = ECONNET_OPCIONES_FILAS,
 }: {
     pagina: number;
     totalPaginas: number;
     onCambiar: (pagina: number) => void;
     /** p. ej. «Mostrando 1-20 de 52 servicios» */
     resumen: ReactNode;
+    /** Si vienen porPagina y onPorPagina, se muestra el selector «Filas por página» */
+    porPagina?: number;
+    onPorPagina?: (filas: number) => void;
+    opcionesFilas?: number[];
 }) {
     const paginas: (number | "...")[] = [];
     const inicio = Math.max(1, pagina - 1);
@@ -244,7 +254,25 @@ export function EconnetPaginacion({
 
     return (
         <div className="flex flex-col gap-3 border-t border-cyan-100 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="whitespace-nowrap text-xs text-slate-500">{resumen}</span>
+            <div className="flex flex-wrap items-center gap-3">
+                <span className="whitespace-nowrap text-xs text-slate-500">{resumen}</span>
+                {porPagina !== undefined && onPorPagina && (
+                    <label className="flex items-center gap-2 text-xs text-slate-500">
+                        Filas por página
+                        <select
+                            value={porPagina}
+                            onChange={(e) => onPorPagina(Number(e.target.value))}
+                            className="rounded-full border border-cyan-100 bg-white px-3 py-1 text-xs text-slate-700 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        >
+                            {opcionesFilas.map((n) => (
+                                <option key={n} value={n}>
+                                    {n}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                )}
+            </div>
             {totalPaginas > 1 && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-end">
                     <button onClick={() => onCambiar(pagina - 1)} disabled={pagina <= 1} className={botonPaso}>

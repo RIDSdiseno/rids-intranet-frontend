@@ -35,7 +35,9 @@ import {
   MonitorSpeaker,
   Contact,
   MailCheck,
-  ShieldCheck
+  ShieldCheck,
+  ScanSearch,
+  Clock3
 } from "lucide-react";
 import { useLocation, Link } from "react-router-dom";
 import axios from "axios";
@@ -51,12 +53,14 @@ const HOME_PATH = "/home";
 const CALENDARIO_PATH = "/agenda";
 const TECNICOS_PATH = "/tecnicos";
 const VISITAS_PATH = "/visitas";
+const HORAS_VISITA_PATH = "/horas-visita";
 const MANTENCIONES_REMOTAS_PATH = "/mantenciones-remotas";
 const SOLICITANTES_PATH = "/solicitantes";
 const EQUIPOS_PATH = "/equipos";
 const MANTENCIONES_GENERALES_PATH = "/mantenciones-generales";
 const DASHBOARD_AGENTES_PATH = "/dashboard-agentes";
 const ADICIONALES_PATH = "/equipos-adicionales";
+const INVENTARIO_IA_PATH = "/inventario-ia";
 const ORDENESTALLER = "/ordenes-taller";
 const COTIZACIONES = "/Cotizaciones";
 const MAILER_PATH = "/rids/mailer";
@@ -214,6 +218,13 @@ const NAV: NavEntry[] = [
     match: [HOME_PATH],
   },
   {
+    type: "link",
+    label: "Clientes externos",
+    to: CLIENTES_EXT_PATH,
+    icon: <Contact size={18} />,
+    match: [CLIENTES_EXT_PATH],
+  },
+  {
     type: "group",
     label: "Técnicos y Visitas",
     items: [
@@ -229,11 +240,6 @@ const NAV: NavEntry[] = [
           MAPA_TECNICOS_PATH,
         ],
         children: [
-          {
-            label: "Clientes externos",
-            to: CLIENTES_EXT_PATH,
-            icon: <Contact size={18} />,
-          },
           {
             label: "Listado Técnicos",
             to: TECNICOS_PATH,
@@ -259,6 +265,7 @@ const NAV: NavEntry[] = [
         match: [
           CALENDARIO_PATH,
           VISITAS_PATH,
+          HORAS_VISITA_PATH,
         ],
         children: [
           {
@@ -271,11 +278,15 @@ const NAV: NavEntry[] = [
             to: VISITAS_PATH,
             icon: <CalendarCheck2 size={18} />,
           },
+          {
+            label: "Horas visita",
+            to: HORAS_VISITA_PATH,
+            icon: <Clock3 size={18} />,
+          },
         ],
       },
-      { label: "PickUP", to: ENTREGAS_PATH, icon: <Package size={20} /> },
     ],
-    match: [TECNICOS_PATH, CLIENTES_EXT_PATH, CALENDARIO_PATH, VISITAS_PATH, BITACORA_TECNICO_PATH, MAPA_TECNICOS_PATH, ENTREGAS_PATH],
+    match: [TECNICOS_PATH, CALENDARIO_PATH, VISITAS_PATH, HORAS_VISITA_PATH, BITACORA_TECNICO_PATH, MAPA_TECNICOS_PATH],
   },
   {
     type: "group",
@@ -292,7 +303,8 @@ const NAV: NavEntry[] = [
           EQUIPOS_PATH,
           MANTENCIONES_GENERALES_PATH,
           DASHBOARD_AGENTES_PATH,
-          ADICIONALES_PATH
+          ADICIONALES_PATH,
+          INVENTARIO_IA_PATH
         ],
         children: [
           {
@@ -315,12 +327,19 @@ const NAV: NavEntry[] = [
             to: DASHBOARD_AGENTES_PATH,
             icon: <ChartNetwork size={18} />,
           },
+          {
+            label: "Análisis IA Inventario",
+            to: INVENTARIO_IA_PATH,
+            icon: <ScanSearch size={18} />,
+          },
         ],
       },
       { label: "Órdenes de Taller", to: ORDENESTALLER, icon: <ClipboardList size={20} /> },
+      { label: "Entregas y Retiros", to: ENTREGAS_PATH, icon: <Package size={20} /> },
       { label: "Tickets", to: HELPDESK_PATH, icon: <Headset size={20} /> },
       { label: "Mantenciones remotas", to: MANTENCIONES_REMOTAS_PATH, icon: <MonitorCog size={20} /> },
       { label: "Correos Masivos", to: MAILER_PATH, icon: <Mails size={20} /> },
+      { label: "Reportes", to: REPORTES_PATH, icon: <BarChart3 size={20} /> },
       {
         type: "submenu",
         id: "proteccion-datos",
@@ -344,7 +363,7 @@ const NAV: NavEntry[] = [
         ],
       },
     ],
-    match: [SOLICITANTES_PATH, VISITAS_PATH, EQUIPOS_PATH, ADICIONALES_PATH, MANTENCIONES_GENERALES_PATH, DASHBOARD_AGENTES_PATH, MANTENCIONES_REMOTAS_PATH, EMPRESAS_PATH, MAILER_PATH, PROTECCION_DATOS_PATH, LEYPD_PATH, HELPDESK_PATH],
+    match: [SOLICITANTES_PATH, VISITAS_PATH, EQUIPOS_PATH, ADICIONALES_PATH, MANTENCIONES_GENERALES_PATH, DASHBOARD_AGENTES_PATH, MANTENCIONES_REMOTAS_PATH, EMPRESAS_PATH, MAILER_PATH, PROTECCION_DATOS_PATH, LEYPD_PATH, HELPDESK_PATH, REPORTES_PATH, ENTREGAS_PATH],
   },
   {
     type: "group",
@@ -358,13 +377,6 @@ const NAV: NavEntry[] = [
     ],
     match: [ORDENESTALLER, COTIZACIONES, "/clientes", "/productos", "/servicios", "/tecnicos"],
   },
-  {
-    type: "group",
-    label: "Informes",
-    items: [{ label: "Reportes", to: REPORTES_PATH, icon: <BarChart3 size={20} /> }],
-    match: [REPORTES_PATH],
-  },
-
   {
     type: "group",
     label: "Administración Finanzas",
@@ -1352,7 +1364,7 @@ const Header = () => {
       <aside
         className={`
           ${isMobile ? "fixed inset-y-0 left-0 z-50" : "relative shrink-0"}
-          flex h-screen flex-col
+                    app-sidebar-zoom flex flex-col
           border-r border-slate-200 bg-slate-50 shadow-md
           transition-all duration-300 ease-in-out will-change-transform
           ${isMobile
@@ -1395,7 +1407,7 @@ const Header = () => {
           )}
         </div>
 
-        <nav className="flex-1 space-y-2 overflow-y-auto px-2 py-4 scrollbar-thin scrollbar-thumb-slate-300 hover:scrollbar-thumb-slate-400 sm:py-6">
+        <nav className="sin-barra-scroll flex-1 space-y-2 overflow-y-auto px-2 py-4 sm:py-6">
           {/* Grupos de empresas (G2a): cambiar de empresa dentro del grupo */}
           {isCliente && !sidebarCollapsed && <SelectorEmpresaCliente />}
 

@@ -626,62 +626,61 @@ export default function MantencionesRemotasPage() {
   }
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-gradient-to-b from-white via-white to-cyan-50">
+    <div className="pagina-fondo-completo relative overflow-hidden bg-gradient-to-b from-white via-white to-cyan-50">
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute inset-0 [background:radial-gradient(circle_at_1px_1px,rgba(14,165,233,0.08)_1px,transparent_0)_0_0/22px_22px]" />
         <div className="absolute -top-32 -left-32 w-[60vw] max-w-[520px] aspect-square rounded-full blur-3xl bg-gradient-to-br from-cyan-200 to-indigo-200 opacity-40" />
         <div className="absolute -bottom-40 -right-40 w-[65vw] max-w-[560px] aspect-square rounded-full blur-3xl bg-gradient-to-tr from-fuchsia-200 to-cyan-200 opacity-40" />
       </div>
 
-      {/* ── Tabs ── */}
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 max-w-7xl mx-auto w-full">
-        <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1 gap-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${activeTab === tab.key
-                ? "bg-white border border-gray-200 text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700 hover:bg-white/60"
-                }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MantencionFiltersBar
+        mostrarFiltros={activeTab === "mantenciones"}
+        pestanas={
+          /* ── Tabs (mismo diseño que Visitas) ── */
+          <div className="mt-5 flex gap-1 border-b border-cyan-100">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-all ${activeTab === tab.key
+                  ? "bg-white border border-b-white border-cyan-200 text-cyan-700 -mb-px"
+                  : "text-slate-500 hover:text-cyan-600"
+                  }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        }
+        q={q}
+        setQ={setQ}
+        tecnicoId={tecnicoId}
+        setTecnicoId={setTecnicoId}
+        empresaId={empresaId}
+        setEmpresaId={setEmpresaId}
+        status={status}
+        setStatus={setStatus}
+        fromDate={fromDate}
+        setFromDate={setFromDate}
 
-      {activeTab === "mantenciones" && (
-        <MantencionFiltersBar
-          q={q}
-          setQ={setQ}
-          tecnicoId={tecnicoId}
-          setTecnicoId={setTecnicoId}
-          empresaId={empresaId}
-          setEmpresaId={setEmpresaId}
-          status={status}
-          setStatus={setStatus}
-          fromDate={fromDate}
-          setFromDate={setFromDate}
+        toDate={toDate}
+        setToDate={setToDate}
+        filters={filters}
+        isCliente={isCliente}
+        STATUS={STATUS}
+        parseNumberOrEmpty={parseNumberOrEmpty}
+        parseStatusOrEmpty={parseStatusOrEmpty}
+        clearAll={clearAll}
+        onReload={() => void load()}
+        onOpenCreate={openCreate}
+        setPage={setPage}
 
-          toDate={toDate}
-          setToDate={setToDate}
-          filters={filters}
-          isCliente={isCliente}
-          STATUS={STATUS}
-          parseNumberOrEmpty={parseNumberOrEmpty}
-          parseStatusOrEmpty={parseStatusOrEmpty}
-          clearAll={clearAll}
-          onReload={() => void load()}
-          onOpenCreate={openCreate}
-          setPage={setPage}
+        total={total}
+        state={state}
+      />
 
-          total={total}
-          state={state}
-        />
-      )}
-
-      <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-7xl mx-auto w-full">
+      <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 max-w-[1600px] mx-auto w-full">
         {activeTab === "mantenciones" ? (
           <>
             <MantencionMobileList
@@ -714,11 +713,13 @@ export default function MantencionesRemotasPage() {
             />
           </>
         ) : (
-          <MantencionesDashboardTab
-            active={activeTab === "dashboard"}
-            isCliente={isCliente}
-            clienteEmpresaId={user?.empresaId ?? null}
-          />
+          <div className="mt-4">
+            <MantencionesDashboardTab
+              active={activeTab === "dashboard"}
+              isCliente={isCliente}
+              clienteEmpresaId={user?.empresaId ?? null}
+            />
+          </div>
         )}
       </main>
 

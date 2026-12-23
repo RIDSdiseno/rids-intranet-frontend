@@ -891,548 +891,563 @@ const Home: FC = () => {
   );
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl px-3 py-4 sm:px-6 lg:px-8">
-      <div className="space-y-5 sm:space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="space-y-1"
-        >
-          <h1 className="text-lg sm:text-2xl font-extrabold leading-tight text-slate-800">
-            Dashboard de Estadísticas
-          </h1>
+    <div className="pagina-fondo-completo relative overflow-hidden bg-gradient-to-b from-white via-white to-cyan-50">
+      {/* Fondo decorativo (mismo de Visitas, Mantenciones y Tickets) */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-0 [background:radial-gradient(circle_at_1px_1px,rgba(14,165,233,0.08)_1px,transparent_0)_0_0/22px_22px]" />
+        <div className="absolute -top-32 -left-32 w-[60vw] max-w-[520px] aspect-square rounded-full blur-3xl bg-gradient-to-br from-cyan-200 to-indigo-200 opacity-40" />
+        <div className="absolute -bottom-40 -right-40 w-[65vw] max-w-[560px] aspect-square rounded-full blur-3xl bg-gradient-to-tr from-fuchsia-200 to-cyan-200 opacity-40" />
+      </div>
 
-          <p className="text-sm sm:text-base text-slate-600">
-            Resumen general de la actividad y soporte de RIDS.
-          </p>
-        </motion.div>
+      <div className="mx-auto w-full max-w-[1600px] px-3 pt-4 pb-10 sm:px-4 sm:pt-6 md:px-6 lg:px-8">
+        <div className="space-y-5 sm:space-y-6">
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm"
+          >
+            <div className="pointer-events-none absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
+            <div className="relative p-4 sm:p-6">
+              <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                Dashboard de{" "}
+                <span className="bg-gradient-to-r from-cyan-600 to-indigo-600 bg-clip-text text-transparent">
+                  Estadísticas
+                </span>
+              </h1>
 
-        <motion.div
-          className="bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-800">
-                Personalizar estadísticas del Home
-              </h2>
-
-              <p className="text-xs text-slate-500">
-                Oculta o muestra las secciones visibles en este dashboard.
+              <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                Resumen general de la actividad y soporte de RIDS.
               </p>
             </div>
+          </motion.div>
 
-            <button
-              onClick={showAllSections}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
-            >
-              Mostrar todo
-            </button>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(Object.keys(HOME_SECTIONS_LABELS) as HomeSectionKey[]).map(
-              (section) => {
-                const active = visibleSections[section];
-
-                return (
-                  <button
-                    key={section}
-                    onClick={() => toggleSection(section)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${active
-                      ? "border-cyan-200 bg-cyan-50 text-cyan-700"
-                      : "border-slate-200 bg-slate-50 text-slate-400"
-                      }`}
-                  >
-                    {active ? "✓" : "○"} {HOME_SECTIONS_LABELS[section]}
-                  </button>
-                );
-              }
-            )}
-          </div>
-        </motion.div>
-
-        {visibleSections.statsCards && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-            {computedStats.map((stat, idx) => (
-              <motion.div
-                key={stat.name}
-                className="bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100 relative overflow-hidden"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.6,
-                  delay: idx * 0.08,
-                }}
-                whileHover={{
-                  scale: 1.03,
-                  boxShadow: "0 12px 24px rgba(0,0,0,.12)",
-                }}
-              >
-                <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-cyan-100/40 blur-2xl" />
-
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-slate-600 sm:text-base">
-                      {stat.name}
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 flex items-center gap-2">
-                    {stat.icon}
-
-                    {isRefreshableStat(stat) && (
-                      <button
-                        onClick={stat.onRefresh}
-                        className={`rounded-full p-1.5 text-cyan-700 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50 ${stat.isLoading ? "animate-spin" : ""
-                          }`}
-                        title="Actualizar"
-                        aria-label={`Actualizar ${stat.name}`}
-                        disabled={stat.isLoading}
-                      >
-                        <ReloadOutlined className="text-sm" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-2 text-xl font-bold text-slate-800 sm:text-2xl break-words">
-                  {stat.value}
-                </div>
-
-                <div className="mt-1 text-xs text-slate-500 sm:text-sm break-words">
-                  {stat.change}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-
-        {visibleSections.visitasTecnico && (
           <motion.div
-            className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
-            initial={{ opacity: 0, y: 30 }}
+            className="bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.8,
-              delay: 0.2,
-            }}
+            transition={{ duration: 0.5 }}
           >
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-slate-800">
-                Visitas del mes por técnico
-              </h2>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                  Personalizar estadísticas del Home
+                </h2>
+
+                <p className="text-xs text-slate-500">
+                  Oculta o muestra las secciones visibles en este dashboard.
+                </p>
+              </div>
 
               <button
-                onClick={() => fetchVisitasMetrics()}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-200 px-3 py-2 text-xs text-cyan-700 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${loadingVis ? "animate-spin" : ""
-                  }`}
-                title="Actualizar"
-                aria-label="Actualizar visitas"
-                disabled={loadingVis}
+                onClick={showAllSections}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
               >
-                {loadingVis ? <LoadingOutlined /> : <ReloadOutlined />} Refrescar
+                Mostrar todo
               </button>
             </div>
 
-            <div className="h-[280px] sm:h-72">
-              {loadingVis ? (
-                <div
-                  className="h-full flex items-center justify-center text-neutral-500"
-                  role="status"
-                  aria-live="polite"
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(Object.keys(HOME_SECTIONS_LABELS) as HomeSectionKey[]).map(
+                (section) => {
+                  const active = visibleSections[section];
+
+                  return (
+                    <button
+                      key={section}
+                      onClick={() => toggleSection(section)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${active
+                        ? "border-cyan-200 bg-cyan-50 text-cyan-700"
+                        : "border-slate-200 bg-slate-50 text-slate-400"
+                        }`}
+                    >
+                      {active ? "✓" : "○"} {HOME_SECTIONS_LABELS[section]}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          </motion.div>
+
+          {visibleSections.statsCards && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              {computedStats.map((stat, idx) => (
+                <motion.div
+                  key={stat.name}
+                  className="bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100 relative overflow-hidden"
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.6,
+                    delay: idx * 0.08,
+                  }}
+                  whileHover={{
+                    scale: 1.03,
+                    boxShadow: "0 12px 24px rgba(0,0,0,.12)",
+                  }}
                 >
+                  <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-cyan-100/40 blur-2xl" />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-slate-600 sm:text-base">
+                        {stat.name}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center gap-2">
+                      {stat.icon}
+
+                      {isRefreshableStat(stat) && (
+                        <button
+                          onClick={stat.onRefresh}
+                          className={`rounded-full p-1.5 text-cyan-700 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50 ${stat.isLoading ? "animate-spin" : ""
+                            }`}
+                          title="Actualizar"
+                          aria-label={`Actualizar ${stat.name}`}
+                          disabled={stat.isLoading}
+                        >
+                          <ReloadOutlined className="text-sm" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-2 text-xl font-bold text-slate-800 sm:text-2xl break-words">
+                    {stat.value}
+                  </div>
+
+                  <div className="mt-1 text-xs text-slate-500 sm:text-sm break-words">
+                    {stat.change}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+
+          {visibleSections.visitasTecnico && (
+            <motion.div
+              className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.8,
+                delay: 0.2,
+              }}
+            >
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                  Visitas del mes por técnico
+                </h2>
+
+                <button
+                  onClick={() => fetchVisitasMetrics()}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-200 px-3 py-2 text-xs text-cyan-700 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${loadingVis ? "animate-spin" : ""
+                    }`}
+                  title="Actualizar"
+                  aria-label="Actualizar visitas"
+                  disabled={loadingVis}
+                >
+                  {loadingVis ? <LoadingOutlined /> : <ReloadOutlined />} Refrescar
+                </button>
+              </div>
+
+              <div className="h-[280px] sm:h-72">
+                {loadingVis ? (
+                  <div
+                    className="h-full flex items-center justify-center text-neutral-500"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <LoadingOutlined /> &nbsp; Cargando…
+                  </div>
+                ) : visitasByTech.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-neutral-400">
+                    No hay visitas registradas en el rango ({from} → {to})
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={visitasByTech}
+                      margin={{
+                        top: 8,
+                        right: 8,
+                        left: 8,
+                        bottom: isMobile ? 24 : 12,
+                      }}
+                      barCategoryGap={isMobile ? "20%" : "10%"}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+
+                      <XAxis
+                        dataKey="tecnico"
+                        height={isMobile ? 54 : 46}
+                        interval={isMobile ? "preserveStartEnd" : 0}
+                        minTickGap={isMobile ? 4 : 8}
+                        tickMargin={isMobile ? 6 : 10}
+                        tick={(props) => (
+                          <ResponsiveTick
+                            {...props}
+                            isMobile={isMobile}
+                            isTablet={isTablet}
+                          />
+                        )}
+                      />
+
+                      <YAxis allowDecimals={false} />
+
+                      <Tooltip content={(props: any) => <CustomTooltip {...props} />} />
+
+                      <Bar dataKey="cantidad">
+                        {visitasByTech.map((row) => (
+                          <Cell
+                            key={row.tecnicoId}
+                            fill={colorForTech(row.tecnicoId, row.tecnico)}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+
+              <div className="mt-2 text-xs text-neutral-500">
+                Rango: <span className="font-medium">{from}</span> a{" "}
+                <span className="font-medium">{to}</span>
+              </div>
+            </motion.div>
+          )}
+
+          {visibleSections.topTecnicosTickets && (
+            <motion.div
+              className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.8,
+                delay: 0.6,
+              }}
+            >
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                  Top 5 mejores técnicos 🆒😏
+                </h2>
+
+                <button
+                  onClick={() => fetchTecnicosMetrics()}
+                  className={`inline-flex items-center gap-2 rounded-lg border border-cyan-200 text-cyan-700 px-3 py-1.5 text-xs hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed ${loadingTecnicosMetrics ? "animate-spin" : ""
+                    }`}
+                  disabled={loadingTecnicosMetrics}
+                >
+                  {loadingTecnicosMetrics ? <LoadingOutlined /> : <ReloadOutlined />}{" "}
+                  Refrescar
+                </button>
+              </div>
+
+              {loadingTecnicosMetrics ? (
+                <div className="py-10 text-neutral-500 flex items-center justify-center">
                   <LoadingOutlined /> &nbsp; Cargando…
                 </div>
-              ) : visitasByTech.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-neutral-400">
-                  No hay visitas registradas en el rango ({from} → {to})
+              ) : errorTecnicosMetrics ? (
+                <div className="py-6 text-red-600">{errorTecnicosMetrics}</div>
+              ) : topTecnicosHelpdesk.length === 0 ? (
+                <div className="py-6 text-neutral-400">
+                  No hay métricas de técnicos disponibles.
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={visitasByTech}
-                    margin={{
-                      top: 8,
-                      right: 8,
-                      left: 8,
-                      bottom: isMobile ? 24 : 12,
-                    }}
-                    barCategoryGap={isMobile ? "20%" : "10%"}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {topTecnicosHelpdesk.map((t, index) => (
+                    <div
+                      key={t.tecnicoId}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="min-w-0">
+                          <div className="text-sm text-slate-500">
+                            #{index + 1}
+                          </div>
 
-                    <XAxis
-                      dataKey="tecnico"
-                      height={isMobile ? 54 : 46}
-                      interval={isMobile ? "preserveStartEnd" : 0}
-                      minTickGap={isMobile ? 4 : 8}
-                      tickMargin={isMobile ? 6 : 10}
-                      tick={(props) => (
-                        <ResponsiveTick
-                          {...props}
-                          isMobile={isMobile}
-                          isTablet={isTablet}
-                        />
-                      )}
-                    />
+                          <div className="truncate text-base font-semibold text-slate-800">
+                            {t.nombre}
+                          </div>
 
-                    <YAxis allowDecimals={false} />
+                          <div className="truncate text-xs text-slate-500">
+                            {t.email || "Sin email"}
+                          </div>
+                        </div>
 
-                    <Tooltip content={(props: any) => <CustomTooltip {...props} />} />
+                        <div className="rounded-full bg-cyan-100 text-cyan-800 text-xs font-semibold px-3 py-1">
+                          {formatNumber(t.closedTickets)} cerrados
+                        </div>
+                      </div>
 
-                    <Bar dataKey="cantidad">
-                      {visitasByTech.map((row) => (
-                        <Cell
-                          key={row.tecnicoId}
-                          fill={colorForTech(row.tecnicoId, row.tecnico)}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            SLA 1ra respuesta
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {t.firstResponse?.compliance ?? 0}%
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">SLA cierre</span>
+                          <span className="font-semibold text-slate-800">
+                            {t.resolution?.compliance ?? 0}%
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            Tiempo prom. 1ra respuesta
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {formatMinutes(t.avgFirstResponseMinutes)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            Tiempo prom. creación → cierre
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {formatMinutes(t.avgResolutionMinutes)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
+            </motion.div>
+          )}
 
-            <div className="mt-2 text-xs text-neutral-500">
-              Rango: <span className="font-medium">{from}</span> a{" "}
-              <span className="font-medium">{to}</span>
-            </div>
-          </motion.div>
-        )}
+          {visibleSections.worstTecnicosTickets && (
+            <motion.div
+              className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.8,
+                delay: 0.7,
+              }}
+            >
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                    Top 5 peores técnicos 👎😴
+                  </h2>
 
-        {visibleSections.topTecnicosTickets && (
-          <motion.div
-            className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.8,
-              delay: 0.6,
-            }}
-          >
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-slate-800">
-                Top 5 mejores técnicos 🆒😏
-              </h2>
+                  <p className="text-xs text-slate-500">
+                    Considera solo técnicos activos y tickets cerrados en el mes.
+                  </p>
+                </div>
 
-              <button
-                onClick={() => fetchTecnicosMetrics()}
-                className={`inline-flex items-center gap-2 rounded-lg border border-cyan-200 text-cyan-700 px-3 py-1.5 text-xs hover:bg-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed ${loadingTecnicosMetrics ? "animate-spin" : ""
-                  }`}
-                disabled={loadingTecnicosMetrics}
-              >
-                {loadingTecnicosMetrics ? <LoadingOutlined /> : <ReloadOutlined />}{" "}
-                Refrescar
-              </button>
-            </div>
-
-            {loadingTecnicosMetrics ? (
-              <div className="py-10 text-neutral-500 flex items-center justify-center">
-                <LoadingOutlined /> &nbsp; Cargando…
+                <button
+                  onClick={() => fetchWorstTecnicosTickets()}
+                  className={`inline-flex items-center gap-2 rounded-lg border border-orange-200 text-orange-700 px-3 py-1.5 text-xs hover:bg-orange-50 disabled:opacity-50 disabled:cursor-not-allowed ${loadingWorstTecnicosTickets ? "animate-spin" : ""
+                    }`}
+                  disabled={loadingWorstTecnicosTickets}
+                >
+                  {loadingWorstTecnicosTickets ? (
+                    <LoadingOutlined />
+                  ) : (
+                    <ReloadOutlined />
+                  )}{" "}
+                  Refrescar
+                </button>
               </div>
-            ) : errorTecnicosMetrics ? (
-              <div className="py-6 text-red-600">{errorTecnicosMetrics}</div>
-            ) : topTecnicosHelpdesk.length === 0 ? (
-              <div className="py-6 text-neutral-400">
-                No hay métricas de técnicos disponibles.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {topTecnicosHelpdesk.map((t, index) => (
-                  <div
-                    key={t.tecnicoId}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="min-w-0">
-                        <div className="text-sm text-slate-500">
-                          #{index + 1}
+
+              {loadingWorstTecnicosTickets ? (
+                <div className="py-10 text-neutral-500 flex items-center justify-center">
+                  <LoadingOutlined /> &nbsp; Cargando…
+                </div>
+              ) : errorWorstTecnicosTickets ? (
+                <div className="py-6 text-red-600">
+                  {errorWorstTecnicosTickets}
+                </div>
+              ) : worstTecnicosTickets.length === 0 ? (
+                <div className="py-6 text-neutral-400">
+                  No hay técnicos activos disponibles.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {worstTecnicosTickets.map((t, index) => (
+                    <div
+                      key={t.tecnicoId}
+                      className="rounded-xl border border-orange-100 bg-orange-50/60 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="min-w-0">
+                          <div className="text-sm text-slate-500">
+                            #{index + 1}
+                          </div>
+
+                          <div className="truncate text-base font-semibold text-slate-800">
+                            {t.nombre}
+                          </div>
+
+                          <div className="truncate text-xs text-slate-500">
+                            {t.email || "Sin email"}
+                          </div>
                         </div>
 
-                        <div className="truncate text-base font-semibold text-slate-800">
-                          {t.nombre}
-                        </div>
-
-                        <div className="truncate text-xs text-slate-500">
-                          {t.email || "Sin email"}
+                        <div className="rounded-full bg-orange-100 text-orange-800 text-xs font-semibold px-3 py-1">
+                          {formatNumber(t.closedTickets)} cerrados
                         </div>
                       </div>
 
-                      <div className="rounded-full bg-cyan-100 text-cyan-800 text-xs font-semibold px-3 py-1">
-                        {formatNumber(t.closedTickets)} cerrados
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            SLA 1ra respuesta
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {t.firstResponse?.compliance ?? 0}%
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">SLA cierre</span>
+                          <span className="font-semibold text-slate-800">
+                            {t.resolution?.compliance ?? 0}%
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            Tiempo prom. 1ra respuesta
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {formatMinutes(t.avgFirstResponseMinutes)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">
+                            Tiempo prom. creación → cierre
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {formatMinutes(t.avgResolutionMinutes)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 border-t border-orange-100 pt-3 text-xs text-slate-500">
+                        {t.closedTickets === 0
+                          ? "Sin tickets cerrados en el período."
+                          : "Bajo volumen de tickets cerrados en el período."}
                       </div>
                     </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+          {visibleSections.rankingTecnicosTickets && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="rounded-2xl border border-cyan-100 bg-white p-4 sm:p-5 shadow-sm"
+            >
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                    Ranking completo de tickets cerrados
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Todos los técnicos ordenados por tickets cerrados durante el mes actual.
+                  </p>
+                </div>
 
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          SLA 1ra respuesta
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {t.firstResponse?.compliance ?? 0}%
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">SLA cierre</span>
-                        <span className="font-semibold text-slate-800">
-                          {t.resolution?.compliance ?? 0}%
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          Tiempo prom. 1ra respuesta
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {formatMinutes(t.avgFirstResponseMinutes)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          Tiempo prom. creación → cierre
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {formatMinutes(t.avgResolutionMinutes)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {visibleSections.worstTecnicosTickets && (
-          <motion.div
-            className="mt-5 sm:mt-6 bg-white rounded-xl shadow-md p-3 sm:p-4 border border-slate-100"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.8,
-              delay: 0.7,
-            }}
-          >
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-800">
-                  Top 5 peores técnicos 👎😴
-                </h2>
-
-                <p className="text-xs text-slate-500">
-                  Considera solo técnicos activos y tickets cerrados en el mes.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => fetchTecnicosMetrics()}
+                  disabled={loadingTecnicosMetrics}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200 bg-white px-3 py-2 text-xs font-medium text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"
+                >
+                  {loadingTecnicosMetrics ? (
+                    <>
+                      <LoadingOutlined /> Cargando…
+                    </>
+                  ) : (
+                    <>
+                      <ReloadOutlined /> Actualizar
+                    </>
+                  )}
+                </button>
               </div>
 
-              <button
-                onClick={() => fetchWorstTecnicosTickets()}
-                className={`inline-flex items-center gap-2 rounded-lg border border-orange-200 text-orange-700 px-3 py-1.5 text-xs hover:bg-orange-50 disabled:opacity-50 disabled:cursor-not-allowed ${loadingWorstTecnicosTickets ? "animate-spin" : ""
-                  }`}
-                disabled={loadingWorstTecnicosTickets}
-              >
-                {loadingWorstTecnicosTickets ? (
-                  <LoadingOutlined />
-                ) : (
-                  <ReloadOutlined />
-                )}{" "}
-                Refrescar
-              </button>
-            </div>
-
-            {loadingWorstTecnicosTickets ? (
-              <div className="py-10 text-neutral-500 flex items-center justify-center">
-                <LoadingOutlined /> &nbsp; Cargando…
-              </div>
-            ) : errorWorstTecnicosTickets ? (
-              <div className="py-6 text-red-600">
-                {errorWorstTecnicosTickets}
-              </div>
-            ) : worstTecnicosTickets.length === 0 ? (
-              <div className="py-6 text-neutral-400">
-                No hay técnicos activos disponibles.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {worstTecnicosTickets.map((t, index) => (
-                  <div
-                    key={t.tecnicoId}
-                    className="rounded-xl border border-orange-100 bg-orange-50/60 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="min-w-0">
-                        <div className="text-sm text-slate-500">
-                          #{index + 1}
-                        </div>
-
-                        <div className="truncate text-base font-semibold text-slate-800">
-                          {t.nombre}
-                        </div>
-
-                        <div className="truncate text-xs text-slate-500">
-                          {t.email || "Sin email"}
-                        </div>
-                      </div>
-
-                      <div className="rounded-full bg-orange-100 text-orange-800 text-xs font-semibold px-3 py-1">
-                        {formatNumber(t.closedTickets)} cerrados
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          SLA 1ra respuesta
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {t.firstResponse?.compliance ?? 0}%
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">SLA cierre</span>
-                        <span className="font-semibold text-slate-800">
-                          {t.resolution?.compliance ?? 0}%
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          Tiempo prom. 1ra respuesta
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {formatMinutes(t.avgFirstResponseMinutes)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">
-                          Tiempo prom. creación → cierre
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {formatMinutes(t.avgResolutionMinutes)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 border-t border-orange-100 pt-3 text-xs text-slate-500">
-                      {t.closedTickets === 0
-                        ? "Sin tickets cerrados en el período."
-                        : "Bajo volumen de tickets cerrados en el período."}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        )}
-        {visibleSections.rankingTecnicosTickets && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="rounded-2xl border border-cyan-100 bg-white p-4 sm:p-5 shadow-sm"
-          >
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-800">
-                  Ranking completo de tickets cerrados
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Todos los técnicos ordenados por tickets cerrados durante el mes actual.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => fetchTecnicosMetrics()}
-                disabled={loadingTecnicosMetrics}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200 bg-white px-3 py-2 text-xs font-medium text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"
-              >
-                {loadingTecnicosMetrics ? (
-                  <>
-                    <LoadingOutlined /> Cargando…
-                  </>
-                ) : (
-                  <>
-                    <ReloadOutlined /> Actualizar
-                  </>
-                )}
-              </button>
-            </div>
-
-            {errorTecnicosMetrics && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                {errorTecnicosMetrics}
-              </div>
-            )}
-
-            {!loadingTecnicosMetrics &&
-              !errorTecnicosMetrics &&
-              rankingTecnicosHelpdesk.length === 0 && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
-                  No hay tickets cerrados este mes.
+              {errorTecnicosMetrics && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {errorTecnicosMetrics}
                 </div>
               )}
 
-            {rankingTecnicosHelpdesk.length > 0 && (
-              <div className="max-h-[520px] overflow-y-auto rounded-xl border border-slate-100">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 z-10 bg-slate-50">
-                    <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
-                      <th className="px-3 py-2">#</th>
-                      <th className="px-3 py-2">Técnico</th>
-                      <th className="px-3 py-2 text-right">Cerrados</th>
-                      <th className="px-3 py-2 text-right">SLA cierre</th>
-                      <th className="px-3 py-2 text-right">Prom. cierre</th>
-                    </tr>
-                  </thead>
+              {!loadingTecnicosMetrics &&
+                !errorTecnicosMetrics &&
+                rankingTecnicosHelpdesk.length === 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
+                    No hay tickets cerrados este mes.
+                  </div>
+                )}
 
-                  <tbody>
-                    {rankingTecnicosHelpdesk.map((t) => (
-                      <tr
-                        key={t.tecnicoId}
-                        className="border-b border-slate-100 last:border-0 hover:bg-cyan-50/40"
-                      >
-                        <td className="px-3 py-3 font-bold text-slate-700">
-                          #{t.posicion}
-                        </td>
-
-                        <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-900">
-                            {t.nombre}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {t.email || "Sin email"}
-                          </div>
-                        </td>
-
-                        <td className="px-3 py-3 text-right">
-                          <span className="inline-flex min-w-10 justify-center rounded-full bg-cyan-50 px-3 py-1 text-sm font-bold text-cyan-700">
-                            {formatNumber(t.closedTickets)}
-                          </span>
-                        </td>
-
-                        <td className="px-3 py-3 text-right font-semibold text-slate-700">
-                          {t.resolution?.compliance ?? 0}%
-                        </td>
-
-                        <td className="px-3 py-3 text-right text-slate-700">
-                          {formatMinutes(t.avgResolutionMinutes)}
-                        </td>
+              {rankingTecnicosHelpdesk.length > 0 && (
+                <div className="max-h-[520px] overflow-y-auto rounded-xl border border-slate-100">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 z-10 bg-slate-50">
+                      <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                        <th className="px-3 py-2">#</th>
+                        <th className="px-3 py-2">Técnico</th>
+                        <th className="px-3 py-2 text-right">Cerrados</th>
+                        <th className="px-3 py-2 text-right">SLA cierre</th>
+                        <th className="px-3 py-2 text-right">Prom. cierre</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </motion.div>
-        )}
+                    </thead>
+
+                    <tbody>
+                      {rankingTecnicosHelpdesk.map((t) => (
+                        <tr
+                          key={t.tecnicoId}
+                          className="border-b border-slate-100 last:border-0 hover:bg-cyan-50/40"
+                        >
+                          <td className="px-3 py-3 font-bold text-slate-700">
+                            #{t.posicion}
+                          </td>
+
+                          <td className="px-3 py-3">
+                            <div className="font-semibold text-slate-900">
+                              {t.nombre}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {t.email || "Sin email"}
+                            </div>
+                          </td>
+
+                          <td className="px-3 py-3 text-right">
+                            <span className="inline-flex min-w-10 justify-center rounded-full bg-cyan-50 px-3 py-1 text-sm font-bold text-cyan-700">
+                              {formatNumber(t.closedTickets)}
+                            </span>
+                          </td>
+
+                          <td className="px-3 py-3 text-right font-semibold text-slate-700">
+                            {t.resolution?.compliance ?? 0}%
+                          </td>
+
+                          <td className="px-3 py-3 text-right text-slate-700">
+                            {formatMinutes(t.avgResolutionMinutes)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </div>
       </div>
     </div>
   );

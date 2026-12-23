@@ -1,5 +1,12 @@
 // src/components/modal-mantenciones/MantencionDesktopTable.tsx
 import React from "react";
+import { Tooltip } from "antd";
+import {
+    EyeOutlined,
+    EditOutlined,
+    CheckCircleOutlined,
+    DeleteOutlined,
+} from "@ant-design/icons";
 import type { MantencionRemota, MantencionStatus } from "./mantencionesRemotasApi";
 import StatusBadge from "./StatusBadge";
 import TableSkeletonRows from "./TableSkeletonRows";
@@ -10,6 +17,23 @@ function clsx(...xs: Array<string | false | null | undefined>) {
 }
 
 type LoadState = "idle" | "loading" | "error";
+
+/* Duración legible entre inicio y fin ("45 min", "1 h 20 min") */
+function duracionSesion(inicio?: string | null, fin?: string | null): string | null {
+    if (!inicio || !fin) return null;
+    const ms = new Date(fin).getTime() - new Date(inicio).getTime();
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    const min = Math.round(ms / 60000);
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min / 60);
+    const resto = min % 60;
+    return resto ? `${h} h ${resto} min` : `${h} h`;
+}
+
+/* Botón de acción solo con ícono + tooltip */
+const claseIcono =
+    "inline-flex h-8 w-8 items-center justify-center rounded-lg border text-[15px] transition";
+const claseIconoDeshabilitado = "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed";
 
 type Props = {
     state: LoadState;
@@ -51,8 +75,11 @@ export default function MantencionDesktopTable({
                 <table className="min-w-full text-sm">
                     <thead className="bg-gradient-to-r from-cyan-50 to-indigo-50 text-slate-800 border-b border-cyan-200 sticky top-0 z-10">
                         <tr>
-                            {["ID", "Técnico", "Empresa", "Solicitante", "Inicio", "Estado", "Acciones"].map((h) => (
-                                <th key={h} className="text-left px-4 py-3 font-semibold">
+                            {["ID", "Técnico", "Empresa", "Solicitante", "Inicio", "Fin", "Estado", "Acciones"].map((h) => (
+                                <th
+                                    key={h}
+                                    className={`px-4 py-3 font-semibold whitespace-nowrap ${h === "Acciones" ? "text-center" : "text-left"}`}
+                                >
                                     {h}
                                 </th>
                             ))}
@@ -60,11 +87,11 @@ export default function MantencionDesktopTable({
                     </thead>
 
                     <tbody className="text-slate-800">
-                        {state === "loading" && <TableSkeletonRows cols={7} rows={8} />}
+                        {state === "loading" && <TableSkeletonRows cols={8} rows={8} />}
 
                         {state === "error" && (
                             <tr>
-                                <td colSpan={7} className="px-4 py-10 text-center text-rose-700">
+                                <td colSpan={8} className="px-4 py-10 text-center text-rose-700">
                                     {err}
                                 </td>
                             </tr>
@@ -72,7 +99,7 @@ export default function MantencionDesktopTable({
 
                         {state === "idle" && items.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="px-4 py-10 text-center text-slate-600">
+                                <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
                                     Sin resultados.
                                 </td>
                             </tr>
@@ -97,53 +124,85 @@ export default function MantencionDesktopTable({
                                                 {solicitante}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3">{formatDateTime(r.inicio)}</td>
+                                        <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(r.inicio)}</td>
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                            {r.fin ? (
+                                                <div className="flex flex-col">
+                                                    <span>{formatDateTime(r.fin)}</span>
+                                                    {duracionSesion(r.inicio, r.fin) && (
+                                                        <span className="text-xs text-slate-500">
+                                                            {duracionSesion(r.inicio, r.fin)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs text-slate-400">
+                                                    {r.status === "EN_CURSO" ? "En curso" : "—"}
+                                                </span>
+                                            )}
+                                        </td>
                                         <td className="px-4 py-3">
                                             <StatusBadge status={r.status} />
                                         </td>
                                         <td className="px-4 py-3">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <button
-                                                    onClick={() => onOpenDetails(r)}
-                                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 text-indigo-700 px-2 py-1 hover:bg-indigo-50 transition"
-                                                >
-                                                    Detalles
-                                                </button>
+                                            <div className="flex items-center justify-center gap-1.5">
+                                                <Tooltip title="Ver detalles">
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Ver detalles"
+                                                        onClick={() => onOpenDetails(r)}
+                                                        className={clsx(claseIcono, "border-indigo-200 text-indigo-600 hover:bg-indigo-50")}
+                                                    >
+                                                        <EyeOutlined />
+                                                    </button>
+                                                </Tooltip>
 
                                                 {canManage && (
                                                     <>
-                                                        <button
-                                                            onClick={() => onOpenEdit(r)}
-                                                            disabled={r.status === "EN_CURSO"}
-                                                            className={clsx(
-                                                                "rounded-xl border px-2 py-2 text-sm transition",
-                                                                r.status === "EN_CURSO"
-                                                                    ? "border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed"
-                                                                    : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                                                            )}
-                                                        >
-                                                            Editar
-                                                        </button>
+                                                        <Tooltip title={r.status === "EN_CURSO" ? "No se puede editar mientras está en curso" : "Editar"}>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Editar"
+                                                                onClick={() => onOpenEdit(r)}
+                                                                disabled={r.status === "EN_CURSO"}
+                                                                className={clsx(
+                                                                    claseIcono,
+                                                                    r.status === "EN_CURSO"
+                                                                        ? claseIconoDeshabilitado
+                                                                        : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                                                                )}
+                                                            >
+                                                                <EditOutlined />
+                                                            </button>
+                                                        </Tooltip>
 
-                                                        <button
-                                                            onClick={() => onCloseMantencion(r.id_mantencion)}
-                                                            disabled={r.status === "COMPLETADA"}
-                                                            className={clsx(
-                                                                "inline-flex items-center gap-1 rounded-lg border px-2 py-1 transition",
-                                                                r.status === "COMPLETADA"
-                                                                    ? "border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed"
-                                                                    : "border-cyan-200 text-cyan-800 hover:bg-cyan-50"
-                                                            )}
-                                                        >
-                                                            Cerrar
-                                                        </button>
+                                                        <Tooltip title={r.status === "COMPLETADA" ? "Ya está cerrada" : "Cerrar mantención"}>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Cerrar mantención"
+                                                                onClick={() => onCloseMantencion(r.id_mantencion)}
+                                                                disabled={r.status === "COMPLETADA"}
+                                                                className={clsx(
+                                                                    claseIcono,
+                                                                    r.status === "COMPLETADA"
+                                                                        ? claseIconoDeshabilitado
+                                                                        : "border-cyan-200 text-cyan-700 hover:bg-cyan-50"
+                                                                )}
+                                                            >
+                                                                <CheckCircleOutlined />
+                                                            </button>
+                                                        </Tooltip>
 
-                                                        <button
-                                                            onClick={() => onDeleteMantencion(r.id_mantencion)}
-                                                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 text-rose-700 px-2 py-1 hover:bg-rose-50 transition"
-                                                        >
-                                                            Eliminar
-                                                        </button>
+                                                        <Tooltip title="Eliminar">
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Eliminar"
+                                                                onClick={() => onDeleteMantencion(r.id_mantencion)}
+                                                                className={clsx(claseIcono, "border-rose-200 text-rose-600 hover:bg-rose-50")}
+                                                            >
+                                                                <DeleteOutlined />
+                                                            </button>
+                                                        </Tooltip>
                                                     </>
                                                 )}
                                             </div>

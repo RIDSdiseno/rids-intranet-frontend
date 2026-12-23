@@ -439,6 +439,12 @@ export const validarCotizacion = (cotizacion: any): string[] => {
     errores.push("El origen de la entidad es obligatorio");
   }
 
+  // RUT opcional: si se escribió, debe ser válido (se acepta con o sin puntos)
+  const rutEntidad = String(cotizacion.entidad?.rut ?? "").trim();
+  if (rutEntidad && !validarRut(formatearRut(rutEntidad))) {
+    errores.push("El RUT de la entidad no es válido");
+  }
+
   if (!cotizacion.items || cotizacion.items.length === 0) {
     errores.push("Debe agregar al menos un item");
   }

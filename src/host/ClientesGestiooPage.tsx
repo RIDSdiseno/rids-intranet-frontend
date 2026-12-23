@@ -34,6 +34,7 @@ import {
     EconnetListado,
     EconnetVacio,
     EconnetPaginacion,
+    ECONNET_OPCIONES_FILAS,
     econnetClases,
     EconnetModal,
     EconnetCampo,
@@ -403,7 +404,7 @@ const ClientesPage: React.FC = () => {
     const [modalError, setModalError] = useState<string | null>(null);
 
     const [pagina, setPagina] = useState(1);
-    const itemsPorPagina = 10;
+    const [itemsPorPagina, setItemsPorPagina] = useState(ECONNET_OPCIONES_FILAS[0]);
 
     const [showCreate, setShowCreate] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
@@ -884,6 +885,11 @@ const ClientesPage: React.FC = () => {
                                 totalPaginas={Math.max(totalPaginas, 1)}
                                 onCambiar={setPagina}
                                 resumen={`Mostrando ${desde}-${hasta} de ${filtrados.length} entidades`}
+                                porPagina={itemsPorPagina}
+                                onPorPagina={(n) => {
+                                    setItemsPorPagina(n);
+                                    setPagina(1);
+                                }}
                             />
                         ) : undefined
                     }
