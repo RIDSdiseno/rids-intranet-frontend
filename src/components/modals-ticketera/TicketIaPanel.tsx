@@ -151,6 +151,9 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
     useEffect(() => {
         if (!desactualizado || ultimoMensajeAt === null) return;
 
+        // En los no-ticket el resumen es solo manual (botón ⟳).
+        if (ticket.aiNoTicket) return;
+
         // Mensaje recién llegado: el backend lo está resumiendo (espera 15 s); el detalle se recarga solo.
         if (Date.now() - ultimoMensajeAt < MS_BACKEND_EN_CURSO) return;
 
@@ -160,7 +163,7 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
 
         void regenerar(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ticket.id, desactualizado, ultimoMensajeAt]);
+    }, [ticket.id, desactualizado, ultimoMensajeAt, ticket.aiNoTicket]);
 
     const esTicket = async () => {
         setMarcando(true);
@@ -216,7 +219,7 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
                         {ticket.aiSummary && !generando && (
                             <span className="font-normal normal-case tracking-normal text-blue-400">· {hace(ticket.aiSummaryAt)}</span>
                         )}
-                        {ticket.aiSummary && desactualizado && !generando && (
+                        {ticket.aiSummary && desactualizado && !generando && !ticket.aiNoTicket && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-amber-700">
                                 hay mensajes nuevos
                             </span>
@@ -237,7 +240,11 @@ export default function TicketIaPanel({ ticket, onActualizado, onCerrar }: Props
                     ) : errorAuto ? (
                         <span className="text-sm font-normal text-slate-500">{errorAuto}</span>
                     ) : (
-                        <span className="text-sm font-normal text-slate-400">Sin resumen todavía.</span>
+                        <span className="text-sm font-normal text-slate-400">
+                            {ticket.aiNoTicket
+                                ? "Posible no-ticket: el resumen no se genera solo. Pulsa ⟳ si lo necesitas."
+                                : "Sin resumen todavía."}
+                        </span>
                     )}
                 </div>
 

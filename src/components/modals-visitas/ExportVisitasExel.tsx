@@ -573,8 +573,8 @@ async function fetchAllVisitasForExport(params: {
     q: string;
     tecnicoId: number | "";
     empresaId: number | "";
-    monthFilter: string;
-    yearFilter: string;
+    desde: string;
+    hasta: string;
     statusFilter: string;
 }): Promise<VisitaRow[]> {
     const all: VisitaRow[] = [];
@@ -590,8 +590,8 @@ async function fetchAllVisitasForExport(params: {
         if (params.q.trim()) url.searchParams.set("q", params.q.trim());
         if (params.tecnicoId) url.searchParams.set("tecnicoId", String(params.tecnicoId));
         if (params.empresaId) url.searchParams.set("empresaId", String(params.empresaId));
-        if (params.monthFilter) url.searchParams.set("month", params.monthFilter);
-        if (params.yearFilter) url.searchParams.set("year", params.yearFilter);
+        if (params.desde) url.searchParams.set("desde", params.desde);
+        if (params.hasta) url.searchParams.set("hasta", params.hasta);
         if (params.statusFilter) url.searchParams.set("status", params.statusFilter);
 
         url.searchParams.set("_ts", String(Date.now()));
@@ -624,8 +624,9 @@ type Props = {
     q: string;
     tecnicoId: number | "";
     empresaId: number | "";
-    monthFilter: string;
-    yearFilter: string;
+    /** Rango de la lista: "YYYY-MM-DD" (vacío = sin límite) */
+    desde: string;
+    hasta: string;
     statusFilter: string;
     tecnicos: TecnicoMini[];
     empresas: EmpresaMini[];
@@ -638,8 +639,8 @@ export default function ExportVisitasExcelModal({
     q,
     tecnicoId,
     empresaId,
-    monthFilter,
-    yearFilter,
+    desde,
+    hasta,
     statusFilter,
     tecnicos,
     empresas,
@@ -666,11 +667,12 @@ export default function ExportVisitasExcelModal({
     }, [empresaId, empresas]);
 
     const periodoLabel = useMemo(() => {
-        if (monthFilter && yearFilter) return `${monthFilter}/${yearFilter}`;
-        if (monthFilter) return `Mes ${monthFilter}`;
-        if (yearFilter) return `Año ${yearFilter}`;
+        const fmt = (d: string) => d.split("-").reverse().join("-");
+        if (desde && hasta) return desde === hasta ? fmt(desde) : `${fmt(desde)} al ${fmt(hasta)}`;
+        if (desde) return `Desde ${fmt(desde)}`;
+        if (hasta) return `Hasta ${fmt(hasta)}`;
         return "Sin periodo específico";
-    }, [monthFilter, yearFilter]);
+    }, [desde, hasta]);
 
     const estadoLabel = useMemo(() => {
         const labels: Record<string, string> = {
@@ -701,8 +703,8 @@ export default function ExportVisitasExcelModal({
                 q,
                 tecnicoId,
                 empresaId,
-                monthFilter,
-                yearFilter,
+                desde,
+                hasta,
                 statusFilter,
             });
 
@@ -763,8 +765,8 @@ export default function ExportVisitasExcelModal({
 
             const empresaFile = empresaNombre.replace(/[\\/:*?"<>|]/g, "_");
             const periodoFile =
-                monthFilter && yearFilter
-                    ? `${yearFilter}-${monthFilter}`
+                desde || hasta
+                    ? [desde, hasta].filter(Boolean).join("_a_")
                     : new Date().toISOString().slice(0, 10);
 
             const estadoFile = statusFilter ? `_${statusFilter}` : "";

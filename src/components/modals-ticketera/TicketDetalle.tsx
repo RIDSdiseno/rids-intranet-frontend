@@ -1536,7 +1536,7 @@ Soporte Técnico`;
                                                 <div className="flex-1 min-w-0 min-h-0 overflow-hidden bg-white pl-6 pr-20 pt-2 pb-4">
                                                     <div className="h-full max-w-[1400px]">
                                                         <Tabs
-                                                            className="h-full [&_.ant-tabs-content-holder]:min-h-0 [&_.ant-tabs-content]:h-full [&_.ant-tabs-tabpane]:h-full"
+                                                            className="ticket-respuesta-tabs h-full [&_.ant-tabs-content-holder]:min-h-0 [&_.ant-tabs-content]:h-full [&_.ant-tabs-tabpane]:h-full"
                                                             items={[
                                                                 {
                                                                     key: "reply",

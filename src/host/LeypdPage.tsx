@@ -2,15 +2,12 @@
 
 import {
     ReloadOutlined,
-    SafetyCertificateOutlined,
 } from "@ant-design/icons";
 
 import {
     Alert,
     Button,
     message,
-    Space,
-    Typography,
 } from "antd";
 
 import {
@@ -42,12 +39,6 @@ import type {
     LeypdEmpresaListado,
     LeypdListadoResponse,
 } from "../components/modals-leypd/leypd.types";
-
-const {
-    Title,
-    Text,
-} =
-    Typography;
 
 export default function LeypdPage() {
 
@@ -227,10 +218,12 @@ export default function LeypdPage() {
                 className="
                     mx-auto
                     w-full
-                    max-w-[1600px]
+                                       max-w-[1600px]
                     space-y-5
                     px-3
-                    py-4
+                    pt-4
+                    pb-8
+                    sm:pt-6
                     sm:px-4
                     md:px-6
                     lg:px-8
@@ -240,75 +233,37 @@ export default function LeypdPage() {
                     HEADER
                 ===================================================== */}
 
-                <div
-                    className="
-                        flex
-                        flex-col
-                        gap-4
-                        lg:flex-row
-                        lg:items-center
-                        lg:justify-between
-                    "
-                >
-                    <div>
-                        <Space
-                            align="center"
-                            size={
-                                10
+                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm">
+                    <div className="absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
+                    <div className="relative p-4 sm:p-6 md:p-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div>
+                            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+                                Ley PD{" "}
+                                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-indigo-600">
+                                    RIDS.CL
+                                </span>
+                            </h1>
+                            <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                                Seguimiento de cumplimiento, ficha del cliente y documentación asociada.
+                            </p>
+                        </div>
+
+                        <Button
+                            icon={
+                                <ReloadOutlined />
+                            }
+                            loading={
+                                refreshing
+                            }
+                            onClick={() =>
+                                void loadData(
+                                    true
+                                )
                             }
                         >
-                            <div
-                                className="
-                                    flex
-                                    h-10
-                                    w-10
-                                    items-center
-                                    justify-center
-                                    rounded-xl
-                                    bg-slate-100
-                                    text-lg
-                                "
-                            >
-                                <SafetyCertificateOutlined />
-                            </div>
-
-                            <div>
-                                <Title
-                                    level={
-                                        3
-                                    }
-                                    style={{
-                                        margin:
-                                            0,
-                                    }}
-                                >
-                                    Ley PD por cliente
-                                </Title>
-
-                                <Text
-                                    type="secondary"
-                                >
-                                    Seguimiento de cumplimiento, ficha del cliente y documentación asociada.
-                                </Text>
-                            </div>
-                        </Space>
+                            Actualizar
+                        </Button>
                     </div>
-
-                    <Button
-                        icon={
-                            <ReloadOutlined />
-                        }
-                        loading={
-                            refreshing
-                        }
-                        onClick={() =>
-                            void loadData(
-                                true
-                            )
-                        }
-                    >
-                        Actualizar
-                    </Button>
                 </div>
 
                 {/* =====================================================

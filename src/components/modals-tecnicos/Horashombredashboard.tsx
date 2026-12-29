@@ -22,6 +22,7 @@ import {
   PlusOutlined,
   SwapOutlined,
   BarsOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 
 /* ====================== Tipos exportados ====================== */
@@ -61,6 +62,8 @@ export type HorasTecnicosDashboardData = {
     totalRemotas: number;
     totalTickets: number;
     tecnicosConActividad: number;
+    visitasRevisar?: number;
+    horasRevisar?: number;
   };
   resumenPorTecnico: Array<{
     tecnicoId: number;
@@ -74,6 +77,19 @@ export type HorasTecnicosDashboardData = {
     tickets: number;
   }>;
   porTecnicoEmpresa: HorasTecnicoEmpresaRow[];
+  /** Visitas sospechosas (9 h o más, cerradas otro día o con cierre futuro). Sí suman horas. */
+  visitasRevisar?: Array<{
+    id_visita: number;
+    tecnicoId: number;
+    tecnico: string;
+    empresaId: number;
+    empresa: string;
+    solicitante: string;
+    inicio: string;
+    fin: string;
+    horas: number;
+    motivos: string[];
+  }>;
 };
 
 /* ====================== Token alias ====================== */
@@ -657,7 +673,51 @@ const HorasHombreDashboard: React.FC<{
         <KpiCard label="Visitas" value={fmtInt(data.kpis.totalVisitas ?? 0)} sub="Registros completados" icon={<TeamOutlined />} color={T.visitas} />
         <KpiCard label="Tickets" value={fmtInt(data.kpis.totalTickets)} sub="No suman horas" icon={<FileDoneOutlined />} color={T.textSub} />
         <KpiCard label="Técnicos" value={String(data.kpis.tecnicosConActividad)} sub="Con actividad" icon={<TeamOutlined />} color={T.success} />
+        <KpiCard
+          label="A revisar"
+          value={fmtInt(data.kpis.visitasRevisar ?? 0)}
+          sub={(data.kpis.visitasRevisar ?? 0) > 0 ? `${fmtH(data.kpis.horasRevisar ?? 0)} h en visitas sospechosas` : "Sin visitas sospechosas"}
+          icon={<WarningOutlined />}
+          color={(data.kpis.visitasRevisar ?? 0) > 0 ? "#d97706" : T.textSub}
+        />
       </div>
+
+      {/* ── VISITAS A REVISAR ── */}
+      {(data.visitasRevisar?.length ?? 0) > 0 && (
+        <details className="rounded-xl border border-amber-200 bg-amber-50/60">
+          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-amber-800">
+            <WarningOutlined /> {data.visitasRevisar!.length} visita(s) a revisar · {fmtH(data.kpis.horasRevisar ?? 0)} h
+            <span className="ml-2 font-normal text-amber-700">
+              Duran 9 h o más, se cerraron otro día o tienen cierre en el futuro. Sus horas sí se suman: revísalas y corrígelas en Visitas.
+            </span>
+          </summary>
+          <div className="overflow-x-auto border-t border-amber-200 bg-white">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-amber-50 text-left text-amber-800">
+                  {["ID", "Técnico", "Empresa", "Solicitante", "Inicio", "Fin", "Horas", "Motivo"].map((h) => (
+                    <th key={h} className={`px-3 py-2 font-semibold ${h === "Horas" ? "text-right" : ""}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.visitasRevisar!.map((v) => (
+                  <tr key={v.id_visita} className="border-t border-amber-100">
+                    <td className="px-3 py-2">#{v.id_visita}</td>
+                    <td className="px-3 py-2">{v.tecnico}</td>
+                    <td className="px-3 py-2">{v.empresa}</td>
+                    <td className="px-3 py-2">{v.solicitante || "—"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{new Date(v.inicio).toLocaleString("es-CL", { hour12: false })}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{new Date(v.fin).toLocaleString("es-CL", { hour12: false })}</td>
+                    <td className="px-3 py-2 text-right font-semibold text-amber-800">{fmtH(v.horas)} h</td>
+                    <td className="px-3 py-2">{v.motivos.join(" · ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
 
       {/* ── MODO COMPARACIÓN ── */}
       {modoComparacion && (

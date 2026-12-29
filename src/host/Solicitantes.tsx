@@ -1858,7 +1858,7 @@ export default function SolicitantesPage() {
       </div>
 
       {/* Hero / Toolbar */}
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-7xl mx-auto w-full">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-[1600px] mx-auto w-full">
         <motion.div
           className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm"
           initial={{ opacity: 0, y: 10 }}
@@ -2222,7 +2222,7 @@ export default function SolicitantesPage() {
       </div>
 
       {/* Dashboard Tab */}
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 mt-4 max-w-7xl mx-auto w-full">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 mt-4 max-w-[1600px] mx-auto w-full">
         <div className="flex items-center gap-2 rounded-2xl border border-cyan-200 bg-white/80 p-1 shadow-sm">
           <button
             type="button"
@@ -2268,7 +2268,7 @@ export default function SolicitantesPage() {
       {/* Métricas */}
       {(activeTab === "listado" || activeTab === "inactivos") && (
         <>
-          <div className="px-3 sm:px-4 md:px-6 lg:px-8 mt-4 max-w-7xl mx-auto w-full">
+          <div className="px-3 sm:px-4 md:px-6 lg:px-8 mt-4 max-w-[1600px] mx-auto w-full">
             <motion.div
               initial={{
                 opacity: 0,
@@ -2412,7 +2412,7 @@ export default function SolicitantesPage() {
           </div>
 
           {/* Lista responsiva: Cards (mobile) / Tabla (md+) */}
-          <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 mt-4 max-w-7xl mx-auto w-full">
+          <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 mt-4 max-w-[1600px] mx-auto w-full">
             {/* Cards (mobile) */}
             <section className="md:hidden space-y-3" aria-live="polite" aria-busy={loading ? "true" : "false"}>
               {loading && (
@@ -2737,7 +2737,7 @@ export default function SolicitantesPage() {
 
       {/*Tab Activa de Dashboard*/}
       {activeTab === "dashboard" && (
-        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 mt-4 max-w-7xl mx-auto w-full">
+        <main className="px-3 sm:px-4 md:px-6 lg:px-8 pb-24 md:pb-10 mt-4 max-w-[1600px] mx-auto w-full">
           <SolicitantesDashboardTab
             empresaId={empresaId ?? null}
             refreshTrigger={dashboardRefreshTrigger}

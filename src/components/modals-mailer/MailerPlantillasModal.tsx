@@ -16,7 +16,7 @@ import {
 } from "@ant-design/icons";
 
 import {
-    Modal,
+    Popconfirm,
     notification,
 } from "antd";
 
@@ -314,61 +314,40 @@ export default function MailerPlantillasModal({
     }
 
 
-    function handleDelete(
+    // Se confirma con el Popconfirm del botón: Modal.confirm (estático) no se muestra con React 19
+    async function handleDelete(
         plantilla:
             PlantillaCorreo
     ) {
 
-        Modal.confirm({
-            title:
-                "Eliminar plantilla",
+        try {
 
-            content:
-                `¿Seguro que deseas eliminar "${plantilla.nombre}"? Esta acción también eliminará el archivo almacenado.`,
+            await eliminarPlantillaCorreo(
+                plantilla.id
+            );
 
-            okText:
-                "Eliminar",
+            notification.success({
+                message:
+                    "Plantilla eliminada",
+            });
 
-            cancelText:
-                "Cancelar",
+            await load();
 
-            okType:
-                "danger",
+        } catch (
+        error: any
+        ) {
 
-            async onOk() {
+            notification.error({
+                message:
+                    "No fue posible eliminar la plantilla",
 
-                try {
-
-                    await eliminarPlantillaCorreo(
-                        plantilla.id
-                    );
-
-                    notification.success({
-                        message:
-                            "Plantilla eliminada",
-                    });
-
-                    await load();
-
-                } catch (
-                error: any
-                ) {
-
-                    notification.error({
-                        message:
-                            "No fue posible eliminar la plantilla",
-
-                        description:
-                            error?.response
-                                ?.data
-                                ?.message ??
-                            error?.message,
-                    });
-
-                    throw error;
-                }
-            },
-        });
+                description:
+                    error?.response
+                        ?.data
+                        ?.message ??
+                    error?.message,
+            });
+        }
     }
 
 
@@ -677,20 +656,24 @@ export default function MailerPlantillasModal({
                                                             Editar
                                                         </button>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={
-                                                                () =>
-                                                                    handleDelete(
-                                                                        plantilla
-                                                                    )
-                                                            }
-                                                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50"
+                                                        <Popconfirm
+                                                            title="Eliminar plantilla"
+                                                            description={`¿Eliminar «${plantilla.nombre}»? También se borra el archivo almacenado.`}
+                                                            okText="Eliminar"
+                                                            cancelText="Cancelar"
+                                                            okButtonProps={{ danger: true }}
+                                                            zIndex={2000}
+                                                            onConfirm={() => handleDelete(plantilla)}
                                                         >
-                                                            <DeleteOutlined />
+                                                            <button
+                                                                type="button"
+                                                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50"
+                                                            >
+                                                                <DeleteOutlined />
 
-                                                            Eliminar
-                                                        </button>
+                                                                Eliminar
+                                                            </button>
+                                                        </Popconfirm>
 
                                                         <button
                                                             type="button"

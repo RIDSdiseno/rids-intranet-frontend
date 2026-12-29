@@ -6,6 +6,8 @@
 // Las horas hombre ya NO incluyen mantenciones remotas: solo visitas completadas.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DatePicker } from "antd";
+import dayjs from "dayjs";
 import { http } from "../service/http";
 import HorasHombreDashboard from "../components/modals-tecnicos/Horashombredashboard";
 import type { HorasTecnicosDashboardData } from "../components/modals-tecnicos/Horashombredashboard";
@@ -129,11 +131,16 @@ export default function HorasVisitaPage() {
                                 <div className="flex items-end gap-4">
                                     <div>
                                         <div className="text-xs font-semibold text-slate-500">Mes</div>
-                                        <input
-                                            type="month"
-                                            value={horasMonth}
-                                            onChange={(e) => setHorasMonth(e.target.value)}
-                                            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                        <DatePicker
+                                            picker="month"
+                                            allowClear={false}
+                                            value={dayjs(`${horasMonth}-01`)}
+                                            format={(v) => {
+                                                const t = v.format("MMMM YYYY");
+                                                return t.charAt(0).toUpperCase() + t.slice(1);
+                                            }}
+                                            onChange={(v) => setHorasMonth((v ?? dayjs()).format("YYYY-MM"))}
+                                            className="mt-1 w-44"
                                         />
                                     </div>
                                     <div className="pb-2 text-xs text-slate-500">

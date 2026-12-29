@@ -1426,6 +1426,7 @@ const Header = () => {
                     )
                   }
                   className="
+  sidebar-grupo-btn
   flex w-full items-center
   justify-between gap-3
   rounded-xl px-3 py-2
@@ -1708,7 +1709,8 @@ const Header = () => {
                             groupActive),
                       }));
                     }}
-                    className={`
+                     className={`
+              sidebar-grupo-btn
               flex w-full items-center justify-between gap-3 rounded-xl
               px-3 py-2 text-left transition-colors
              ${groupActive

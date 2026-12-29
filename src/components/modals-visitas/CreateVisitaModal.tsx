@@ -85,15 +85,33 @@ export type VisitaForEdit = {
 type ApiError = { error?: string };
 type ApiListResp<T> = { items: T[] };
 
+const ZONA_CHILE = "America/Santiago";
+
+/** "YYYY-MM-DDTHH:mm" en hora de Chile, sin importar la zona configurada en el dispositivo. */
+function fechaHoraChile(d: Date): string {
+  if (Number.isNaN(d.getTime())) return "";
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: ZONA_CHILE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value])
+  );
+  return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
+}
+
 function isoLocalFromDateTimeLocal(dt: string) {
   if (!dt) return new Date().toISOString();
-  // Agregar offset explícito para que Date lo interprete como hora local
-  const offset = new Date().getTimezoneOffset();
-  const sign = offset <= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
-  const mm = String(abs % 60).padStart(2, "0");
-  return new Date(`${dt.replace(" ", "T")}:00${sign}${hh}:${mm}`).toISOString();
+  // Se envía la hora tal como la escribió el técnico, SIN zona horaria. El backend
+  // (parseLocalDateTime) la interpreta como hora de Chile y aplica el cambio de hora
+  // según la fecha. Así no influye la zona configurada en el computador o celular.
+  return dt.replace(" ", "T").slice(0, 16);
 }
 
 // Funciones para llamadas a API con manejo de token, errores y JSON
@@ -201,12 +219,8 @@ export default function CreateVisitaModal({
   const solicitantesAbortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<number | null>(null);
 
-  const nowLocal = useMemo(() => {
-    const d = new Date();
-    const pad = (n: number) => `${n}`.padStart(2, "0");
-    const y = d.getFullYear(), m = pad(d.getMonth() + 1), da = pad(d.getDate()), h = pad(d.getHours()), mi = pad(d.getMinutes());
-    return `${y}-${m}-${da}T${h}:${mi}`;
-  }, []);
+  // Ahora en hora de Chile (no la del dispositivo)
+  const nowLocal = useMemo(() => fechaHoraChile(new Date()), []);
 
   const [inicio, setInicio] = useState(nowLocal);
   const [fin, setFin] = useState<string>("");
@@ -989,10 +1003,7 @@ function Spinner({ className }: { className?: string }) {
   );
 }
 
+// Hora guardada (UTC) → "YYYY-MM-DDTHH:mm" en hora de Chile para el input datetime-local
 function toLocalDT(d: string | Date) {
-  const dt = new Date(d);
-  const pad = (n: number) => `${n}`.padStart(2, "0");
-  const y = dt.getFullYear(); const m = pad(dt.getMonth() + 1); const da = pad(dt.getDate());
-  const h = pad(dt.getHours()); const mi = pad(dt.getMinutes());
-  return `${y}-${m}-${da}T${h}:${mi}`;
+  return fechaHoraChile(new Date(d));
 }

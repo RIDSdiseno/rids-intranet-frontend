@@ -128,6 +128,10 @@ export type EnviarMasivoPayload = {
 
     attachments?:
     MailerAttachment[];
+
+    /** false = sin la firma de Soporte RIDS */
+    incluirFirma?:
+    boolean;
 };
 
 export type EnviarMasivoResponse = {
@@ -238,6 +242,8 @@ export type EditorCorreoProgramado = {
     contentMode: MailerContentMode;
     content?: string;
     sendMode?: SendMode;
+    /** false = sin la firma de Soporte RIDS */
+    incluirFirma?: boolean;
 };
 
 export type CorreoProgramadoPayload = {

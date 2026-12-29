@@ -1299,13 +1299,15 @@ export default function AgendaPage() {
         padding: "0 0 24px",
       }}
     >
-      {/*
+      {/* Contenedor centrado: mismo ancho máximo y márgenes que las demás páginas */}
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-[2000px] mx-auto w-full">
+        {/*
         ── Estilos FullCalendar para dark mode ──────────────────────────────────
         Las reglas .fc-* en index.css cubren el cuerpo del calendario.
         Estas reglas complementarias ajustan lo que FullCalendar aplica
         inline o con clases específicas que no captura el selector genérico.
       */}
-      <style>{`
+        <style>{`
   .agenda-calendar-compact .fc-event {
     font-size: 11px;
     padding: 1px 3px;
@@ -1326,66 +1328,459 @@ export default function AgendaPage() {
   }
 `}</style>
 
-      {/* ── Cabecera ── */}
-      <div
-        style={{
-          background: "var(--color-surface)",
-          borderRadius: 12,
-          padding: "12px 20px",
-          marginBottom: 12,
-          border: "0.5px solid var(--color-border)",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
-        <div>
-          <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--color-text-primary)" }}>
-            Calendario visitas
-          </h1>
-          <p style={{ margin: "4px 0 0", color: "var(--color-text-secondary)", fontSize: 14, textTransform: "capitalize" }}>
-            {currentDate.format("MMMM YYYY")}
-          </p>
+        {/* ── Cabecera (mismo diseño que el resto de las páginas) ── */}
+        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm mb-3">
+          <div className="absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
+          <div className="relative p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+                Calendario{" "}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-indigo-600">
+                  Visitas
+                </span>
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-slate-600 capitalize">
+                {currentDate.format("MMMM YYYY")}
+              </p>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                type="primary"
+                size="middle"
+                loading={generando}
+                onClick={() => { setSelectedEmpresaIds([]); setIncludeOficina(false); setGenerateModalOpen(true); }}
+                style={{ borderRadius: 8 }}
+              >
+                Generar Malla Mensual
+              </Button>
+
+              <Button
+                size="middle"
+                onClick={() => {
+                  setCreateError(
+                    ""
+                  );
+
+                  setManualFechasLote([
+                    {
+                      fecha:
+                        dayjs().format(
+                          "YYYY-MM-DD"
+                        ),
+
+                      horaInicio:
+                        "",
+
+                      horaFin:
+                        "",
+                    },
+                  ]);
+
+                  setManualTipoEmpresa(
+                    "INTERNA"
+                  );
+
+                  setManualEmpresaId(
+                    null
+                  );
+
+                  setManualEmpresaExternaNombre(
+                    ""
+                  );
+
+                  setManualSucursalId(
+                    null
+                  );
+
+                  setManualTecnicoId(
+                    null
+                  );
+
+                  setManualFinalidad(
+                    ""
+                  );
+
+                  setManualHoraInicio(
+                    ""
+                  );
+
+                  setManualHoraFin(
+                    ""
+                  );
+
+                  setManualNotas(
+                    ""
+                  );
+
+                  setCreateModalOpen(
+                    true
+                  );
+                }}
+                style={{ borderRadius: 8 }}
+              >
+                Agregar Visita Manual
+              </Button>
+
+              <Popconfirm
+                title="¿Estás seguro de eliminar todas las visitas de este mes?"
+                onConfirm={handleEliminarMalla}
+                okText="Sí, eliminar"
+                cancelText="Cancelar"
+                okButtonProps={{ danger: true }}
+                placement="bottomRight"
+              >
+                <Button danger size="middle" loading={eliminando} style={{ borderRadius: 8 }}>
+                  Eliminar Malla Mensual
+                </Button>
+              </Popconfirm>
+
+              {selectionMode && (
+                <>
+                  <Button
+                    size="middle"
+                    onClick={() => { setSelectionMode(false); setSelectedIds([]); }}
+                    style={{ borderRadius: 8 }}
+                  >
+                    Cancelar selección
+                  </Button>
+                  <Popconfirm
+                    title={`¿Eliminar ${selectedIds.length} visita(s) seleccionada(s)?`}
+                    onConfirm={handleEliminarSeleccionadas}
+                    okText="Sí, eliminar"
+                    cancelText="Cancelar"
+                    okButtonProps={{ danger: true, disabled: selectedIds.length === 0 }}
+                    disabled={selectedIds.length === 0}
+                    placement="bottomRight"
+                  >
+                    <Button
+                      danger
+                      size="middle"
+                      loading={bulkDeleting}
+                      disabled={selectedIds.length === 0}
+                      style={{ borderRadius: 8 }}
+                    >
+                      Eliminar seleccionadas ({selectedIds.length})
+                    </Button>
+                  </Popconfirm>
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button
-            type="primary"
-            size="middle"
-            loading={generando}
-            onClick={() => { setSelectedEmpresaIds([]); setIncludeOficina(false); setGenerateModalOpen(true); }}
-            style={{ borderRadius: 8 }}
-          >
-            Generar Malla Mensual
-          </Button>
+        {selectionMode && (
+          <Alert
+            type="info"
+            showIcon
+            message="Modo selección activo: haz clic sobre las visitas del calendario para marcarlas y luego elimínalas juntas."
+            style={{ marginBottom: 12 }}
+          />
+        )}
 
-          <Button
-            size="middle"
-            onClick={() => {
-              setCreateError(
-                ""
-              );
+        {/* ── Filtros ── */}
+        <div
+          className="agenda-filters"
+          style={{
+            background: "var(--color-surface)",
+            borderRadius: 12,
+            padding: "10px 16px",
+            marginBottom: 12,
+            border: "0.5px solid var(--color-border)",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+          }}
+        >
+          <AutoComplete
+            placeholder="Filtrar por técnico"
+            value={filtroTecnico}
+            onChange={setFiltroTecnico}
+            allowClear
+            filterOption={false}
+            style={{ width: 220, borderRadius: 8 }}
+            options={[...new Map(tecnicosDisponibles.map((t) => [t.nombre, t])).values()].map((t) => ({
+              value: t.nombre, label: t.nombre,
+            }))}
+          />
+          <AutoComplete
+            placeholder="Filtrar por empresa"
+            value={filtroEmpresa}
+            onChange={setFiltroEmpresa}
+            allowClear
+            style={{ width: 220, borderRadius: 8 }}
+            options={[
+              ...empresasDisponibles.map(
+                empresa => ({
+                  value:
+                    getAgendaEmpresaOptionLabel(
+                      empresa
+                    )
+                      .replace(
+                        /\s+/g,
+                        " "
+                      )
+                      .trim(),
 
-              setManualFechasLote([
-                {
-                  fecha:
-                    dayjs().format(
-                      "YYYY-MM-DD"
+                  label:
+                    getAgendaEmpresaOptionLabel(
+                      empresa
                     ),
+                })
+              ),
 
-                  horaInicio:
-                    "",
+              ...empresasExternasFiltro.map(
+                nombre => ({
+                  value:
+                    nombre,
 
-                  horaFin:
-                    "",
-                },
-              ]);
+                  label:
+                    `${nombre} (externa)`,
+                })
+              ),
+            ]}
+          />
+          {(filtroTecnico || filtroEmpresa) && (
+            <Button
+              size="small"
+              onClick={() => { setFiltroTecnico(""); setFiltroEmpresa(""); }}
+              style={{ borderRadius: 6 }}
+            >
+              Limpiar filtros
+            </Button>
+          )}
+          <span style={{ fontSize: 12, color: "var(--color-text-muted)", marginLeft: 4 }}>
+            {visitas.length} visitas
+          </span>
+        </div>
 
+        {/* ── Calendario ── */}
+        <div
+          className="agenda-calendar-compact"
+          style={{
+            background: "var(--color-surface)",
+            borderRadius: 12,
+            padding: 6,
+            border: "0.5px solid var(--color-border)",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
+          }}
+        >
+          {calendarError && (
+            <Alert
+              type="error"
+              showIcon
+              message={calendarError}
+              closable
+              onClose={() => setCalendarError("")}
+              style={{ marginBottom: 12 }}
+            />
+          )}
+          <Spin spinning={loading}>
+            <FullCalendar
+              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+              initialView="dayGridMonth"
+              locale={esLocale}
+              headerToolbar={{
+                left: "prev,next today",
+                center: "title",
+                right: "dayGridMonth,timeGridWeek,timeGridDay",
+              }}
+              events={fcEvents}
+              dayMaxEventRows={4}
+              eventDisplay="block"
+              editable
+              droppable
+              eventClick={(info) => {
+                const visita = info.event.extendedProps.visita as AgendaVisita;
+                if (selectionMode) {
+                  toggleSeleccionVisita(visita.id);
+                  return;
+                }
+                handleVisitaClick(visita);
+              }}
+              eventDrop={handleEventDrop}
+              eventResize={handleEventResize}
+              datesSet={(dateInfo) => {
+                const next = dayjs(dateInfo.view.currentStart);
+                setCurrentDate((prev) =>
+                  prev.month() !== next.month() || prev.year() !== next.year() ? next : prev
+                );
+              }}
+              dateClick={(info) => {
+                if (info.view.type !== "dayGridMonth") return;
+                const key = info.dateStr;
+                setDayModalDate(dayjs(info.date).format("dddd DD [de] MMMM YYYY"));
+                setDayModalDateKey(key);
+                setDayModalVisitas(visitasByDate[key] || []);
+                setDayModalOpen(true);
+              }}
+              eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+              slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+              slotMinTime="07:00:00"
+              slotMaxTime="20:00:00"
+              slotDuration="00:30:00"
+              snapDuration="00:15:00"
+              scrollTime="07:00:00"
+              height="auto"
+            />
+          </Spin>
+        </div>
+
+        {/* ── Modales ── */}
+        <CrearVisitaAutomatica
+          open={generateModalOpen}
+          generando={generando}
+          currentDate={currentDate}
+          selectedEmpresaIds={selectedEmpresaIds}
+          includeOficina={includeOficina}
+          empresasDisponibles={empresasDisponibles}
+          onEmpresaIdsChange={setSelectedEmpresaIds}
+          onIncludeOficinaChange={setIncludeOficina}
+          onOk={handleGenerar}
+          onCancel={() => { setGenerateModalOpen(false); setSelectedEmpresaIds([]); setIncludeOficina(false); }}
+        />
+
+        <DiaAgenda
+          open={dayModalOpen}
+          fecha={dayModalDate}
+          visitas={dayModalVisitas}
+          onAgregarVisita={() => {
+            setDayModalOpen(
+              false
+            );
+
+            setCreateError(
+              ""
+            );
+
+            setManualFechasLote([
+              {
+                fecha:
+                  dayModalDateKey,
+
+                horaInicio:
+                  "",
+
+                horaFin:
+                  "",
+              },
+            ]);
+
+            setManualTipoEmpresa(
+              "INTERNA"
+            );
+
+            setManualEmpresaId(
+              null
+            );
+
+            setManualEmpresaExternaNombre(
+              ""
+            );
+
+            setManualSucursalId(
+              null
+            );
+
+            setManualTecnicoId(
+              null
+            );
+
+            setManualFinalidad(
+              ""
+            );
+
+            setManualHoraInicio(
+              ""
+            );
+
+            setManualHoraFin(
+              ""
+            );
+
+            setManualNotas(
+              ""
+            );
+
+            setCreateModalOpen(
+              true
+            );
+          }}
+          onVisitaClick={(v) => { setDayModalOpen(false); handleVisitaClick(v); }}
+          onCancel={() => setDayModalOpen(false)}
+        />
+
+        <CrearVisitaManual
+          open={
+            createModalOpen
+          }
+
+          creating={
+            creating
+          }
+
+          errorText={
+            createError
+          }
+
+          tipoEmpresa={
+            manualTipoEmpresa
+          }
+
+          empresaId={
+            manualEmpresaId
+          }
+
+          empresaExternaNombre={
+            manualEmpresaExternaNombre
+          }
+
+          sucursalId={
+            manualSucursalId
+          }
+
+          tecnicoId={
+            manualTecnicoId
+          }
+
+          horaInicio={
+            manualHoraInicio
+          }
+
+          horaFin={
+            manualHoraFin
+          }
+
+          finalidad={
+            manualFinalidad
+          }
+
+          notas={
+            manualNotas
+          }
+
+          empresasDisponibles={
+            empresasDisponibles
+          }
+
+          sucursalesDisponibles={
+            manualSucursalesDisponibles
+          }
+
+          sucursalesLoading={
+            manualSucursalesLoading
+          }
+
+          tecnicosDisponibles={
+            tecnicosDisponibles
+          }
+
+          onTipoEmpresaChange={
+            tipo => {
               setManualTipoEmpresa(
-                "INTERNA"
+                tipo
               );
 
               setManualEmpresaId(
@@ -1399,728 +1794,330 @@ export default function AgendaPage() {
               setManualSucursalId(
                 null
               );
+            }
+          }
 
-              setManualTecnicoId(
+          onEmpresaChange={
+            id => {
+              setManualEmpresaId(
+                id
+              );
+
+              setManualEmpresaExternaNombre(
+                ""
+              );
+
+              setManualSucursalId(
+                null
+              );
+            }
+          }
+
+          onEmpresaExternaNombreChange={
+            value => {
+              setManualEmpresaExternaNombre(
+                value
+              );
+
+              setManualEmpresaId(
                 null
               );
 
-              setManualFinalidad(
-                ""
+              setManualSucursalId(
+                null
               );
+            }
+          }
 
-              setManualHoraInicio(
-                ""
-              );
+          onSucursalChange={
+            setManualSucursalId
+          }
 
-              setManualHoraFin(
-                ""
-              );
+          onTecnicoChange={
+            setManualTecnicoId
+          }
 
-              setManualNotas(
-                ""
-              );
+          onHoraInicioChange={
+            setManualHoraInicio
+          }
 
-              setCreateModalOpen(
-                true
-              );
-            }}
-            style={{ borderRadius: 8 }}
-          >
-            Agregar Visita Manual
-          </Button>
+          onHoraFinChange={
+            setManualHoraFin
+          }
 
-          <Popconfirm
-            title="¿Estás seguro de eliminar todas las visitas de este mes?"
-            onConfirm={handleEliminarMalla}
-            okText="Sí, eliminar"
-            cancelText="Cancelar"
-            okButtonProps={{ danger: true }}
-            placement="bottomRight"
-          >
-            <Button danger size="middle" loading={eliminando} style={{ borderRadius: 8 }}>
-              Eliminar Malla Mensual
-            </Button>
-          </Popconfirm>
+          onFinalidadChange={
+            setManualFinalidad
+          }
 
-          {selectionMode && (
-            <>
-              <Button
-                size="middle"
-                onClick={() => { setSelectionMode(false); setSelectedIds([]); }}
-                style={{ borderRadius: 8 }}
-              >
-                Cancelar selección
-              </Button>
-              <Popconfirm
-                title={`¿Eliminar ${selectedIds.length} visita(s) seleccionada(s)?`}
-                onConfirm={handleEliminarSeleccionadas}
-                okText="Sí, eliminar"
-                cancelText="Cancelar"
-                okButtonProps={{ danger: true, disabled: selectedIds.length === 0 }}
-                disabled={selectedIds.length === 0}
-                placement="bottomRight"
-              >
-                <Button
-                  danger
-                  size="middle"
-                  loading={bulkDeleting}
-                  disabled={selectedIds.length === 0}
-                  style={{ borderRadius: 8 }}
-                >
-                  Eliminar seleccionadas ({selectedIds.length})
-                </Button>
-              </Popconfirm>
-            </>
-          )}
-        </div>
-      </div>
+          onNotasChange={
+            setManualNotas
+          }
 
-      {selectionMode && (
-        <Alert
-          type="info"
-          showIcon
-          message="Modo selección activo: haz clic sobre las visitas del calendario para marcarlas y luego elimínalas juntas."
-          style={{ marginBottom: 12 }}
-        />
-      )}
+          onOk={
+            handleCrearManual
+          }
 
-      {/* ── Filtros ── */}
-      <div
-        className="agenda-filters"
-        style={{
-          background: "var(--color-surface)",
-          borderRadius: 12,
-          padding: "10px 16px",
-          marginBottom: 12,
-          border: "0.5px solid var(--color-border)",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 10,
-        }}
-      >
-        <AutoComplete
-          placeholder="Filtrar por técnico"
-          value={filtroTecnico}
-          onChange={setFiltroTecnico}
-          allowClear
-          filterOption={false}
-          style={{ width: 220, borderRadius: 8 }}
-          options={[...new Map(tecnicosDisponibles.map((t) => [t.nombre, t])).values()].map((t) => ({
-            value: t.nombre, label: t.nombre,
-          }))}
-        />
-        <AutoComplete
-          placeholder="Filtrar por empresa"
-          value={filtroEmpresa}
-          onChange={setFiltroEmpresa}
-          allowClear
-          style={{ width: 220, borderRadius: 8 }}
-          options={[
-            ...empresasDisponibles.map(
-              empresa => ({
-                value:
-                  getAgendaEmpresaOptionLabel(
-                    empresa
-                  )
-                    .replace(
-                      /\s+/g,
-                      " "
-                    )
-                    .trim(),
+          onCancel={() => {
+            setCreateError(
+              ""
+            );
 
-                label:
-                  getAgendaEmpresaOptionLabel(
-                    empresa
-                  ),
-              })
-            ),
+            setCreateModalOpen(
+              false
+            );
 
-            ...empresasExternasFiltro.map(
-              nombre => ({
-                value:
-                  nombre,
+            setManualFechasLote(
+              []
+            );
 
-                label:
-                  `${nombre} (externa)`,
-              })
-            ),
-          ]}
-        />
-        {(filtroTecnico || filtroEmpresa) && (
-          <Button
-            size="small"
-            onClick={() => { setFiltroTecnico(""); setFiltroEmpresa(""); }}
-            style={{ borderRadius: 6 }}
-          >
-            Limpiar filtros
-          </Button>
-        )}
-        <span style={{ fontSize: 12, color: "var(--color-text-muted)", marginLeft: 4 }}>
-          {visitas.length} visitas
-        </span>
-      </div>
-
-      {/* ── Calendario ── */}
-      <div
-        className="agenda-calendar-compact"
-        style={{
-          background: "var(--color-surface)",
-          borderRadius: 12,
-          padding: 6,
-          border: "0.5px solid var(--color-border)",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
-        }}
-      >
-        {calendarError && (
-          <Alert
-            type="error"
-            showIcon
-            message={calendarError}
-            closable
-            onClose={() => setCalendarError("")}
-            style={{ marginBottom: 12 }}
-          />
-        )}
-        <Spin spinning={loading}>
-          <FullCalendar
-            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-            initialView="dayGridMonth"
-            locale={esLocale}
-            headerToolbar={{
-              left: "prev,next today",
-              center: "title",
-              right: "dayGridMonth,timeGridWeek,timeGridDay",
-            }}
-            events={fcEvents}
-            dayMaxEventRows={4}
-            eventDisplay="block"
-            editable
-            droppable
-            eventClick={(info) => {
-              const visita = info.event.extendedProps.visita as AgendaVisita;
-              if (selectionMode) {
-                toggleSeleccionVisita(visita.id);
-                return;
-              }
-              handleVisitaClick(visita);
-            }}
-            eventDrop={handleEventDrop}
-            eventResize={handleEventResize}
-            datesSet={(dateInfo) => {
-              const next = dayjs(dateInfo.view.currentStart);
-              setCurrentDate((prev) =>
-                prev.month() !== next.month() || prev.year() !== next.year() ? next : prev
-              );
-            }}
-            dateClick={(info) => {
-              if (info.view.type !== "dayGridMonth") return;
-              const key = info.dateStr;
-              setDayModalDate(dayjs(info.date).format("dddd DD [de] MMMM YYYY"));
-              setDayModalDateKey(key);
-              setDayModalVisitas(visitasByDate[key] || []);
-              setDayModalOpen(true);
-            }}
-            slotMinTime="07:00:00"
-            slotMaxTime="20:00:00"
-            slotDuration="00:30:00"
-            snapDuration="00:15:00"
-            scrollTime="07:00:00"
-            height="auto"
-          />
-        </Spin>
-      </div>
-
-      {/* ── Modales ── */}
-      <CrearVisitaAutomatica
-        open={generateModalOpen}
-        generando={generando}
-        currentDate={currentDate}
-        selectedEmpresaIds={selectedEmpresaIds}
-        includeOficina={includeOficina}
-        empresasDisponibles={empresasDisponibles}
-        onEmpresaIdsChange={setSelectedEmpresaIds}
-        onIncludeOficinaChange={setIncludeOficina}
-        onOk={handleGenerar}
-        onCancel={() => { setGenerateModalOpen(false); setSelectedEmpresaIds([]); setIncludeOficina(false); }}
-      />
-
-      <DiaAgenda
-        open={dayModalOpen}
-        fecha={dayModalDate}
-        visitas={dayModalVisitas}
-        onAgregarVisita={() => {
-          setDayModalOpen(
-            false
-          );
-
-          setCreateError(
-            ""
-          );
-
-          setManualFechasLote([
-            {
-              fecha:
-                dayModalDateKey,
-
-              horaInicio:
-                "",
-
-              horaFin:
-                "",
-            },
-          ]);
-
-          setManualTipoEmpresa(
-            "INTERNA"
-          );
-
-          setManualEmpresaId(
-            null
-          );
-
-          setManualEmpresaExternaNombre(
-            ""
-          );
-
-          setManualSucursalId(
-            null
-          );
-
-          setManualTecnicoId(
-            null
-          );
-
-          setManualFinalidad(
-            ""
-          );
-
-          setManualHoraInicio(
-            ""
-          );
-
-          setManualHoraFin(
-            ""
-          );
-
-          setManualNotas(
-            ""
-          );
-
-          setCreateModalOpen(
-            true
-          );
-        }}
-        onVisitaClick={(v) => { setDayModalOpen(false); handleVisitaClick(v); }}
-        onCancel={() => setDayModalOpen(false)}
-      />
-
-      <CrearVisitaManual
-        open={
-          createModalOpen
-        }
-
-        creating={
-          creating
-        }
-
-        errorText={
-          createError
-        }
-
-        tipoEmpresa={
-          manualTipoEmpresa
-        }
-
-        empresaId={
-          manualEmpresaId
-        }
-
-        empresaExternaNombre={
-          manualEmpresaExternaNombre
-        }
-
-        sucursalId={
-          manualSucursalId
-        }
-
-        tecnicoId={
-          manualTecnicoId
-        }
-
-        horaInicio={
-          manualHoraInicio
-        }
-
-        horaFin={
-          manualHoraFin
-        }
-
-        finalidad={
-          manualFinalidad
-        }
-
-        notas={
-          manualNotas
-        }
-
-        empresasDisponibles={
-          empresasDisponibles
-        }
-
-        sucursalesDisponibles={
-          manualSucursalesDisponibles
-        }
-
-        sucursalesLoading={
-          manualSucursalesLoading
-        }
-
-        tecnicosDisponibles={
-          tecnicosDisponibles
-        }
-
-        onTipoEmpresaChange={
-          tipo => {
             setManualTipoEmpresa(
-              tipo
-            );
-
-            setManualEmpresaId(
-              null
-            );
-
-            setManualEmpresaExternaNombre(
-              ""
-            );
-
-            setManualSucursalId(
-              null
-            );
-          }
-        }
-
-        onEmpresaChange={
-          id => {
-            setManualEmpresaId(
-              id
-            );
-
-            setManualEmpresaExternaNombre(
-              ""
-            );
-
-            setManualSucursalId(
-              null
-            );
-          }
-        }
-
-        onEmpresaExternaNombreChange={
-          value => {
-            setManualEmpresaExternaNombre(
-              value
-            );
-
-            setManualEmpresaId(
-              null
-            );
-
-            setManualSucursalId(
-              null
-            );
-          }
-        }
-
-        onSucursalChange={
-          setManualSucursalId
-        }
-
-        onTecnicoChange={
-          setManualTecnicoId
-        }
-
-        onHoraInicioChange={
-          setManualHoraInicio
-        }
-
-        onHoraFinChange={
-          setManualHoraFin
-        }
-
-        onFinalidadChange={
-          setManualFinalidad
-        }
-
-        onNotasChange={
-          setManualNotas
-        }
-
-        onOk={
-          handleCrearManual
-        }
-
-        onCancel={() => {
-          setCreateError(
-            ""
-          );
-
-          setCreateModalOpen(
-            false
-          );
-
-          setManualFechasLote(
-            []
-          );
-
-          setManualTipoEmpresa(
-            "INTERNA"
-          );
-
-          setManualEmpresaId(
-            null
-          );
-
-          setManualEmpresaExternaNombre(
-            ""
-          );
-
-          setManualSucursalId(
-            null
-          );
-
-          setManualFinalidad(
-            ""
-          );
-        }}
-
-        fechasLote={
-          manualFechasLote
-        }
-
-        onFechasLoteChange={
-          setManualFechasLote
-        }
-      />
-
-      <DetalleVisita
-        open={detalleOpen}
-        visita={detalleVisita}
-        deleting={deletingVisitaId}
-        onEditar={handleOpenEditar}
-        onEliminar={handleEliminarVisita}
-        onEliminarVarias={handleEliminarVarias}
-        onCancel={() => setDetalleOpen(false)}
-      />
-
-      <EditarVisita
-        open={
-          modalOpen
-        }
-
-        visita={
-          selectedVisita
-        }
-
-        tipoEmpresa={
-          selectedTipoEmpresa
-        }
-
-        empresaId={
-          selectedEmpresaId
-        }
-
-        empresaExternaNombre={
-          selectedEmpresaExternaNombre
-        }
-
-        sucursalId={
-          selectedSucursalId
-        }
-
-        tecnicoIds={
-          selectedTecnicos
-        }
-
-        horaInicio={
-          selectedHoraInicio
-        }
-
-        horaFin={
-          selectedHoraFin
-        }
-
-        finalidad={
-          selectedFinalidad
-        }
-
-        notas={
-          selectedNotas
-        }
-
-        empresasDisponibles={
-          empresasDisponibles
-        }
-
-        sucursalesDisponibles={
-          selectedSucursalesDisponibles
-        }
-
-        sucursalesLoading={
-          selectedSucursalesLoading
-        }
-
-        tecnicosDisponibles={
-          tecnicosDisponibles
-        }
-
-        saving={
-          saving
-        }
-
-        sendingNota={
-          sendingNota
-        }
-
-        deleting={
-          deletingVisitaId
-        }
-
-        fechasAdicionales={
-          editFechasAdicionales
-        }
-
-        onFechasAdicionalesChange={
-          setEditFechasAdicionales
-        }
-
-        onTipoEmpresaChange={
-          tipo => {
-            setSelectedTipoEmpresa(
-              tipo
-            );
-
-            setSelectedEmpresaId(
-              null
-            );
-
-            setSelectedEmpresaExternaNombre(
-              ""
-            );
-
-            setSelectedSucursalId(
-              null
-            );
-
-            selectedSucursalTouchedRef.current =
-              true;
-          }
-        }
-
-        onEmpresaChange={
-          id => {
-            setSelectedTipoEmpresa(
               "INTERNA"
             );
 
-            setSelectedEmpresaId(
-              id
+            setManualEmpresaId(
+              null
+            );
+
+            setManualEmpresaExternaNombre(
+              ""
+            );
+
+            setManualSucursalId(
+              null
+            );
+
+            setManualFinalidad(
+              ""
+            );
+          }}
+
+          fechasLote={
+            manualFechasLote
+          }
+
+          onFechasLoteChange={
+            setManualFechasLote
+          }
+        />
+
+        <DetalleVisita
+          open={detalleOpen}
+          visita={detalleVisita}
+          deleting={deletingVisitaId}
+          onEditar={handleOpenEditar}
+          onEliminar={handleEliminarVisita}
+          onEliminarVarias={handleEliminarVarias}
+          onCancel={() => setDetalleOpen(false)}
+        />
+
+        <EditarVisita
+          open={
+            modalOpen
+          }
+
+          visita={
+            selectedVisita
+          }
+
+          tipoEmpresa={
+            selectedTipoEmpresa
+          }
+
+          empresaId={
+            selectedEmpresaId
+          }
+
+          empresaExternaNombre={
+            selectedEmpresaExternaNombre
+          }
+
+          sucursalId={
+            selectedSucursalId
+          }
+
+          tecnicoIds={
+            selectedTecnicos
+          }
+
+          horaInicio={
+            selectedHoraInicio
+          }
+
+          horaFin={
+            selectedHoraFin
+          }
+
+          finalidad={
+            selectedFinalidad
+          }
+
+          notas={
+            selectedNotas
+          }
+
+          empresasDisponibles={
+            empresasDisponibles
+          }
+
+          sucursalesDisponibles={
+            selectedSucursalesDisponibles
+          }
+
+          sucursalesLoading={
+            selectedSucursalesLoading
+          }
+
+          tecnicosDisponibles={
+            tecnicosDisponibles
+          }
+
+          saving={
+            saving
+          }
+
+          sendingNota={
+            sendingNota
+          }
+
+          deleting={
+            deletingVisitaId
+          }
+
+          fechasAdicionales={
+            editFechasAdicionales
+          }
+
+          onFechasAdicionalesChange={
+            setEditFechasAdicionales
+          }
+
+          onTipoEmpresaChange={
+            tipo => {
+              setSelectedTipoEmpresa(
+                tipo
+              );
+
+              setSelectedEmpresaId(
+                null
+              );
+
+              setSelectedEmpresaExternaNombre(
+                ""
+              );
+
+              setSelectedSucursalId(
+                null
+              );
+
+              selectedSucursalTouchedRef.current =
+                true;
+            }
+          }
+
+          onEmpresaChange={
+            id => {
+              setSelectedTipoEmpresa(
+                "INTERNA"
+              );
+
+              setSelectedEmpresaId(
+                id
+              );
+
+              setSelectedEmpresaExternaNombre(
+                ""
+              );
+
+              setSelectedSucursalId(
+                null
+              );
+
+              selectedSucursalTouchedRef.current =
+                true;
+            }
+          }
+
+          onEmpresaExternaNombreChange={
+            value => {
+              setSelectedTipoEmpresa(
+                "EXTERNA"
+              );
+
+              setSelectedEmpresaExternaNombre(
+                value
+              );
+
+              setSelectedEmpresaId(
+                null
+              );
+
+              setSelectedSucursalId(
+                null
+              );
+
+              selectedSucursalTouchedRef.current =
+                true;
+            }
+          }
+
+          onSucursalChange={
+            id => {
+              setSelectedSucursalId(
+                id
+              );
+
+              selectedSucursalTouchedRef.current =
+                true;
+            }
+          }
+
+          onTecnicosChange={
+            setSelectedTecnicos
+          }
+
+          onHoraInicioChange={
+            setSelectedHoraInicio
+          }
+
+          onHoraFinChange={
+            setSelectedHoraFin
+          }
+
+          onFinalidadChange={
+            setSelectedFinalidad
+          }
+
+          onNotasChange={
+            setSelectedNotas
+          }
+
+          onSave={
+            handleSaveVisita
+          }
+
+          onSendNota={
+            handleEnviarNota
+          }
+
+          onDelete={
+            handleEliminarVisita
+          }
+
+          onCancel={() => {
+            setModalOpen(
+              false
             );
 
             setSelectedEmpresaExternaNombre(
               ""
             );
 
-            setSelectedSucursalId(
-              null
+            setSelectedFinalidad(
+              ""
             );
-
-            selectedSucursalTouchedRef.current =
-              true;
-          }
-        }
-
-        onEmpresaExternaNombreChange={
-          value => {
-            setSelectedTipoEmpresa(
-              "EXTERNA"
-            );
-
-            setSelectedEmpresaExternaNombre(
-              value
-            );
-
-            setSelectedEmpresaId(
-              null
-            );
-
-            setSelectedSucursalId(
-              null
-            );
-
-            selectedSucursalTouchedRef.current =
-              true;
-          }
-        }
-
-        onSucursalChange={
-          id => {
-            setSelectedSucursalId(
-              id
-            );
-
-            selectedSucursalTouchedRef.current =
-              true;
-          }
-        }
-
-        onTecnicosChange={
-          setSelectedTecnicos
-        }
-
-        onHoraInicioChange={
-          setSelectedHoraInicio
-        }
-
-        onHoraFinChange={
-          setSelectedHoraFin
-        }
-
-        onFinalidadChange={
-          setSelectedFinalidad
-        }
-
-        onNotasChange={
-          setSelectedNotas
-        }
-
-        onSave={
-          handleSaveVisita
-        }
-
-        onSendNota={
-          handleEnviarNota
-        }
-
-        onDelete={
-          handleEliminarVisita
-        }
-
-        onCancel={() => {
-          setModalOpen(
-            false
-          );
-
-          setSelectedEmpresaExternaNombre(
-            ""
-          );
-
-          setSelectedFinalidad(
-            ""
-          );
-        }}
-      />
+          }}
+        />
+      </div>
     </div>
   );
 }

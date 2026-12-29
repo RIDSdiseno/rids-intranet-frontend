@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, Select, Button, Popconfirm, Popover } from "antd";
+import { Modal, Select, Button, Popconfirm, Popover, TimePicker } from "antd";
 import { CalendarOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type {
@@ -11,6 +11,14 @@ import type {
 } from "./tiposAgenda";
 import { getAgendaEmpresaOptionLabel } from "./agendaEmpresaLabel";
 import SeleccionarFechasCalendario from "./SeleccionarFechasCalendario";
+
+// Las horas se guardan como "HH:mm"; el TimePicker de antd trabaja con Dayjs
+function horaADayjs(hora: string | null | undefined) {
+  if (!hora) return null;
+  const [h, m] = hora.split(":").map(Number);
+  if (h === undefined || Number.isNaN(h)) return null;
+  return dayjs().hour(h).minute(m ?? 0).second(0).millisecond(0);
+}
 
 export interface EditarVisitaProps {
   open: boolean;
@@ -544,20 +552,26 @@ export function EditarVisita({
           <div style={{ display: "flex", gap: 12 }}>
             <div style={{ flex: 1 }}>
               <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Hora inicio</p>
-              <input
-                type="time"
-                value={horaInicio}
-                onChange={(e) => onHoraInicioChange(e.target.value)}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: 6, border: "1px solid #d9d9d9", fontSize: 14 }}
+              <TimePicker
+                format="HH:mm"
+                value={horaADayjs(horaInicio)}
+                onChange={(t) => onHoraInicioChange(t ? t.format("HH:mm") : "")}
+                needConfirm={false}
+                allowClear
+                placeholder="--:--"
+                style={{ width: "100%" }}
               />
             </div>
             <div style={{ flex: 1 }}>
               <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Hora fin</p>
-              <input
-                type="time"
-                value={horaFin}
-                onChange={(e) => onHoraFinChange(e.target.value)}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: 6, border: "1px solid #d9d9d9", fontSize: 14 }}
+              <TimePicker
+                format="HH:mm"
+                value={horaADayjs(horaFin)}
+                onChange={(t) => onHoraFinChange(t ? t.format("HH:mm") : "")}
+                needConfirm={false}
+                allowClear
+                placeholder="--:--"
+                style={{ width: "100%" }}
               />
             </div>
           </div>

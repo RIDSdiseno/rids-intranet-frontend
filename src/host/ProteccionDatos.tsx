@@ -30,7 +30,6 @@ import {
     MoreHorizontal,
     Pencil,
     RefreshCw,
-    ShieldCheck,
     Users,
     Mail,
     BellRing
@@ -958,83 +957,75 @@ export default function ProteccionDatos() {
 
             {modalContextHolder}
 
-            <div className="mx-auto w-full max-w-[1500px] p-4 sm:p-6 lg:p-8">
+            <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 pb-8 max-w-[1600px] mx-auto w-full">
 
                 {/* =================================================
                 HEADER
                 ================================================= */}
 
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
-                    <div>
-                        <div className="flex items-center gap-3">
-
-                            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700">
-                                <ShieldCheck
-                                    size={
-                                        24
-                                    }
-                                />
-                            </div>
-
+                <div className="mb-6">
+                    <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-200 bg-white/80 backdrop-blur-xl shadow-sm">
+                        <div className="absolute inset-0 opacity-60 bg-[conic-gradient(from_180deg_at_50%_50%,rgba(14,165,233,0.06),transparent_30%,rgba(99,102,241,0.06),transparent_60%,rgba(236,72,153,0.06),transparent_90%)]" />
+                        <div className="relative p-4 sm:p-6 md:p-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h1 className="text-2xl font-bold text-slate-900">
-                                    Protección de datos
+                                <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+                                    Protección de datos{" "}
+                                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-indigo-600">
+                                        RIDS.CL
+                                    </span>
                                 </h1>
-
-                                <p className="text-sm text-slate-500">
+                                <p className="mt-1 text-xs sm:text-sm text-slate-600">
                                     Gestión de campañas, destinatarios y consentimientos.
                                 </p>
                             </div>
 
+                            <div className="flex gap-2">
+
+                                <Button
+                                    icon={
+                                        <RefreshCw
+                                            size={
+                                                16
+                                            }
+                                        />
+                                    }
+                                    onClick={() =>
+                                        void cargar()
+                                    }
+                                >
+                                    Actualizar
+                                </Button>
+
+                                <Button
+                                    type="primary"
+                                    icon={
+                                        <CirclePlus
+                                            size={
+                                                16
+                                            }
+                                        />
+                                    }
+                                    onClick={() => {
+                                        setSelected(
+                                            null,
+                                        );
+
+                                        setEmpresaNueva(
+                                            null,
+                                        );
+
+                                        setFormOpen(
+                                            true,
+                                        );
+                                    }}
+                                >
+                                    Nueva campaña
+                                </Button>
+
+                            </div>
+
                         </div>
                     </div>
-
-                    <div className="flex gap-2">
-
-                        <Button
-                            icon={
-                                <RefreshCw
-                                    size={
-                                        16
-                                    }
-                                />
-                            }
-                            onClick={() =>
-                                void cargar()
-                            }
-                        >
-                            Actualizar
-                        </Button>
-
-                        <Button
-                            type="primary"
-                            icon={
-                                <CirclePlus
-                                    size={
-                                        16
-                                    }
-                                />
-                            }
-                            onClick={() => {
-                                setSelected(
-                                    null,
-                                );
-
-                                setEmpresaNueva(
-                                    null,
-                                );
-
-                                setFormOpen(
-                                    true,
-                                );
-                            }}
-                        >
-                            Nueva campaña
-                        </Button>
-
-                    </div>
-
                 </div>
 
                 {/* =================================================

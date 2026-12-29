@@ -2107,7 +2107,7 @@ export default function TicketeraRids() {
                                 return (
                                     <div
                                         key={ticket.id}
-                                        className="rounded-2xl border border-gray-200 bg-white px-5 py-5 hover:shadow-sm transition"
+                                        className="ticket-lista-card rounded-2xl border border-gray-200 bg-white px-5 py-5 hover:shadow-sm transition"
                                     >
                                         <div className="flex items-start gap-3">
                                             {!isCliente && (
@@ -2145,7 +2145,7 @@ export default function TicketeraRids() {
                                                                 </span>
                                                             </div>
 
-                                                            <div className="text-sm text-slate-500 flex items-center gap-2 flex-wrap mt-1">
+                                                            <div className="ticket-empresa-solicitante text-sm text-slate-500 flex items-center gap-2 flex-wrap mt-1">
                                                                 <span>{ticket.empresa?.nombre ?? "SIN CLASIFICAR"}</span>
                                                                 <span>·</span>
                                                                 <span>{ticket.requester?.nombre ?? ticket.fromEmail ?? "Sin solicitante"}</span>
@@ -2182,7 +2182,7 @@ export default function TicketeraRids() {
                                                                 )}
 
                                                                 {activityText && (
-                                                                    <span className="text-[13px] text-gray-500 flex items-center gap-1">
+                                                                    <span className="ticket-ultima-accion text-[13px] text-gray-500 flex items-center gap-1">
                                                                         {activityText.icon}
                                                                         {activityText.text}
                                                                     </span>

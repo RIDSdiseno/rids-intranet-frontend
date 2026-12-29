@@ -21,11 +21,13 @@ import {
   EditOutlined,
   AppstoreOutlined,
   ClockCircleOutlined,
+  HistoryOutlined,
 } from "@ant-design/icons";
 
 import {
   Modal,
   Select,
+  Switch,
   notification,
 } from "antd";
 
@@ -63,6 +65,8 @@ import type {
 import MailerPlantillasModal from "../components/modals-mailer/MailerPlantillasModal";
 import ProgramarEnvioModal from "../components/modals-mailer/ProgramarEnvioModal";
 import CorreosProgramadosDrawer from "../components/modals-mailer/CorreosProgramadosDrawer";
+import CorreosHistorialDrawer from "../components/modals-mailer/CorreosHistorialDrawer";
+import VistaCorreoHtml from "../components/modals-mailer/VistaCorreoHtml";
 
 // =====================================================
 // HELPERS
@@ -634,6 +638,13 @@ export default function Mailer() {
   const [programadosOpen, setProgramadosOpen] =
     useState(false);
 
+  const [historialOpen, setHistorialOpen] =
+    useState(false);
+
+  /* Firma de Soporte RIDS al final del correo (se puede quitar por envío) */
+  const [incluirFirma, setIncluirFirma] =
+    useState(true);
+
   const [guardandoProgramado, setGuardandoProgramado] =
     useState(false);
 
@@ -920,6 +931,7 @@ export default function Mailer() {
       () => {
 
         if (
+          !incluirFirma ||
           !firmaRemitente?.html
         ) {
           return fullHtml;
@@ -934,6 +946,7 @@ export default function Mailer() {
       [
         fullHtml,
         firmaRemitente,
+        incluirFirma,
       ]
     );
 
@@ -1352,6 +1365,10 @@ export default function Mailer() {
 
     setAttachments(
       []
+    );
+
+    setIncluirFirma(
+      true
     );
 
     setContentMode(
@@ -2109,6 +2126,7 @@ export default function Mailer() {
           contentMode,
           content,
           sendMode: "html",
+          incluirFirma,
         },
         ...destinatariosProgramados(),
         programadoPara: fechaIso,
@@ -2179,6 +2197,7 @@ export default function Mailer() {
     }
 
     setAttachments(detalle.adjuntos ?? []);
+    setIncluirFirma(detalle.editor?.incluirFirma !== false);
 
     const empresasElegidas =
       new Set(detalle.empresaIds);
@@ -2309,6 +2328,8 @@ export default function Mailer() {
               plantillaSeleccionada.id,
 
             attachments,
+
+            incluirFirma,
           });
 
         if (
@@ -2382,6 +2403,8 @@ export default function Mailer() {
           bodyHtml,
 
           attachments,
+
+          incluirFirma,
         });
 
       if (
@@ -2711,13 +2734,12 @@ export default function Mailer() {
         ) {
 
           return (
-            <div
+            <VistaCorreoHtml
               className="mx-auto max-w-[600px]"
-              dangerouslySetInnerHTML={{
-                __html:
-                  plantillaSeleccionada
-                    .htmlProcesado,
-              }}
+              html={
+                plantillaSeleccionada
+                  .htmlProcesado
+              }
             />
           );
         }
@@ -2793,6 +2815,16 @@ export default function Mailer() {
                 <ClockCircleOutlined />
 
                 Programados
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setHistorialOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-800"
+              >
+                <HistoryOutlined />
+
+                Historial
               </button>
 
               <button
@@ -4029,12 +4061,11 @@ export default function Mailer() {
 
                         <div className="max-h-[760px] overflow-auto rounded-2xl border border-slate-200 bg-slate-100 p-8">
 
-                          <div
-                            className="mx-auto max-w-[600px] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5"
-                            dangerouslySetInnerHTML={{
-                              __html:
-                                previewEditorHtml,
-                            }}
+                          <VistaCorreoHtml
+                            className="mx-auto max-w-[600px]"
+                            html={
+                              previewEditorHtml
+                            }
                           />
 
                         </div>
@@ -4219,15 +4250,16 @@ export default function Mailer() {
                                 plantillaPreview
                               }
 
-                              {firmaRemitente?.html && (
+                              {incluirFirma && firmaRemitente?.html && (
 
-                                <div
-                                  className="mt-6 border-t border-slate-100 pt-5"
-                                  dangerouslySetInnerHTML={{
-                                    __html:
-                                      firmaRemitente.html,
-                                  }}
-                                />
+                                <div className="mt-6 border-t border-slate-100 pt-5">
+                                  <VistaCorreoHtml
+                                    title="Firma"
+                                    html={
+                                      firmaRemitente.html
+                                    }
+                                  />
+                                </div>
 
                               )}
 
@@ -4375,17 +4407,29 @@ export default function Mailer() {
 
                       <div className="flex-1">
 
-                        <p className="text-sm font-bold text-slate-800">
-                          Firma corporativa
-                        </p>
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-bold text-slate-800">
+                            Firma corporativa
+                          </p>
+
+                          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                            Incluir firma
+                            <Switch
+                              size="small"
+                              checked={incluirFirma}
+                              onChange={setIncluirFirma}
+                            />
+                          </label>
+                        </div>
 
                         <p className="mt-1 text-xs leading-5 text-slate-500">
-                          Todos los correos masivos utilizan automáticamente
-                          la firma de Soporte RIDS.
+                          {incluirFirma
+                            ? "El correo sale con la firma de Soporte RIDS al final."
+                            : "Este envío saldrá sin firma: agrégala en el contenido si la necesitas."}
                         </p>
 
 
-                        <div className="mt-4">
+                        <div className={`mt-4 ${incluirFirma ? "" : "hidden"}`}>
 
                           {loadingFirmaRemitente ? (
 
@@ -4438,12 +4482,14 @@ export default function Mailer() {
 
                               )}
 
-
-                              <div
-                                dangerouslySetInnerHTML={{
-                                  __html:
-                                    firmaRemitente.html,
-                                }}
+                              <VistaCorreoHtml
+                                title="Firma"
+                                className="rounded-lg"
+                                fondo="#ffffff"
+                                padding="8px"
+                                html={
+                                  firmaRemitente.html
+                                }
                               />
 
                             </div>
@@ -4665,7 +4711,7 @@ export default function Mailer() {
           destinatarios={selectedTargets.length}
           empresas={empresaIds.length}
           onCancel={() => setProgramarOpen(false)}
-          onConfirm={(fechaIso:any) => void guardarProgramado(fechaIso)}
+          onConfirm={(fechaIso: any) => void guardarProgramado(fechaIso)}
         />
 
         <CorreosProgramadosDrawer
@@ -4673,7 +4719,12 @@ export default function Mailer() {
           empresas={empresas}
           editandoId={programadoEditando?.id ?? null}
           onClose={() => setProgramadosOpen(false)}
-          onEditar={(detalle:any) => void cargarProgramadoEnEditor(detalle)}
+          onEditar={(detalle: any) => void cargarProgramadoEnEditor(detalle)}
+        />
+
+        <CorreosHistorialDrawer
+          open={historialOpen}
+          onClose={() => setHistorialOpen(false)}
         />
 
         <MailerPlantillasModal

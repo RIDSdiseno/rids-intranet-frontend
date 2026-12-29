@@ -152,13 +152,13 @@ export function getAgendaEstadoBadgeStyle(
   ) {
     return {
       color:
-        "#047857",
+        "var(--agenda-iniciada-text, #047857)",
 
       background:
-        "#ecfdf5",
+        "var(--agenda-iniciada-bg, #ecfdf5)",
 
       border:
-        "1px solid #a7f3d0",
+        "1px solid var(--agenda-iniciada-border, #a7f3d0)",
     };
   }
 
@@ -168,13 +168,13 @@ export function getAgendaEstadoBadgeStyle(
   ) {
     return {
       color:
-        "#1d4ed8",
+        "var(--agenda-en-ruta-text, #1d4ed8)",
 
       background:
-        "#eff6ff",
+        "var(--agenda-en-ruta-bg, #eff6ff)",
 
       border:
-        "1px solid #bfdbfe",
+        "1px solid var(--agenda-en-ruta-border, #bfdbfe)",
     };
   }
 
@@ -184,13 +184,13 @@ export function getAgendaEstadoBadgeStyle(
   ) {
     return {
       color:
-        "#475569",
+        "var(--agenda-completada-text, #475569)",
 
       background:
-        "#f8fafc",
+        "var(--agenda-completada-bg, #f8fafc)",
 
       border:
-        "1px solid #cbd5e1",
+        "1px solid var(--agenda-completada-border, #cbd5e1)",
     };
   }
 
@@ -200,25 +200,25 @@ export function getAgendaEstadoBadgeStyle(
   ) {
     return {
       color:
-        "#be123c",
+        "var(--agenda-cancelada-text, #be123c)",
 
       background:
-        "#fff1f2",
+        "var(--agenda-cancelada-bg, #fff1f2)",
 
       border:
-        "1px solid #fecdd3",
+        "1px solid var(--agenda-cancelada-border, #fecdd3)",
     };
   }
 
   return {
     color:
-      "#92400e",
+      "var(--agenda-programada-text, #92400e)",
 
     background:
-      "#fffbeb",
+      "var(--agenda-programada-bg, #fffbeb)",
 
     border:
-      "1px solid #fde68a",
+      "1px solid var(--agenda-programada-border, #fde68a)",
   };
 }
 

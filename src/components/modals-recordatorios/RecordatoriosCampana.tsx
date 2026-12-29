@@ -572,7 +572,7 @@ function prepararAudioNotificaciones() {
     try {
         if (!audioNotificacionGlobal) {
             audioNotificacionGlobal = new Audio(
-                "/sounds/ticket_alert6.mp3"
+                "/sounds/ticket_alert2.mp3"
             );
 
             /*

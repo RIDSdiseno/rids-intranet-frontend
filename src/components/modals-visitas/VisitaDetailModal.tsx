@@ -9,6 +9,8 @@ import {
   InfoCircleOutlined,
 } from "@ant-design/icons";
 
+import AvisoVisitaSospechosa from "./AvisoVisitaSospechosa";
+
 export type VisitaEmpresa = { id_empresa: number; nombre: string };
 export type VisitaTecnico = { id_tecnico: number; nombre: string };
 export type VisitaSucursal = { id_sucursal: number; nombre: string };
@@ -26,6 +28,8 @@ export type VisitaAgendaResumen = {
 
 export type VisitaDetail = {
   id_visita: number;
+  /** Motivos «a revisar» calculados por el backend (posible duplicada, sin duración) */
+  revisar?: string[];
   empresaId: number;
   tecnicoId: number;
   solicitante: string;
@@ -252,7 +256,7 @@ const VisitaDetailModal: React.FC<Props> = ({ open, onClose, visita }) => {
       </span>
     </div>
   );
-  
+
   // Renderizado del modal
   return (
     <div
@@ -323,6 +327,14 @@ const VisitaDetailModal: React.FC<Props> = ({ open, onClose, visita }) => {
 
         {/* Body con scroll interno */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-6">
+          <AvisoVisitaSospechosa
+            inicio={visita.inicio}
+            fin={visita.fin}
+            status={visita.status}
+            motivos={visita.revisar}
+            variante="banner"
+          />
+
           {/* Chips principales */}
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Chip

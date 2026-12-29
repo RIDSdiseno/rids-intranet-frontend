@@ -19,6 +19,18 @@ import {
   getAgendaEmpresaNombreFromVisita,
 } from "./agendaEmpresaLabel";
 
+// es-CL usa 12 h por defecto («3:02:00 p. m.»); forzamos 24 h
+const OPC_FECHA_HORA_24: Intl.DateTimeFormatOptions = {
+  timeZone: "America/Santiago",
+  hour12: false,
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+};
+
 export interface DetalleVisitaProps {
   open:
   boolean;
@@ -256,7 +268,7 @@ export function DetalleVisita({
           <strong
             style={{
               color:
-                "#dc2626",
+                "var(--agenda-empresa-text, #dc2626)",
             }}
           >
             {
@@ -308,7 +320,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#334155",
+                    "var(--color-text-strong)",
                 }}
               >
                 {
@@ -344,7 +356,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#475569",
+                    "var(--color-text-secondary)",
                 }}
               >
                 {
@@ -376,7 +388,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#334155",
+                    "var(--color-text-strong)",
                 }}
               >
                 {
@@ -409,7 +421,7 @@ export function DetalleVisita({
             <span
               style={{
                 color:
-                  "#334155",
+                  "var(--color-text-strong)",
               }}
             >
               {
@@ -461,14 +473,15 @@ export function DetalleVisita({
             <span
               style={{
                 color:
-                  "#334155",
+                  "var(--color-text-strong)",
               }}
             >
               {
                 new Date(
                   visita.fechaInicioRuta
                 ).toLocaleString(
-                  "es-CL"
+                  "es-CL",
+                  OPC_FECHA_HORA_24
                 )
               }
             </span>
@@ -489,14 +502,15 @@ export function DetalleVisita({
             <span
               style={{
                 color:
-                  "#334155",
+                  "var(--color-text-strong)",
               }}
             >
               {
                 new Date(
                   visita.fechaInicioVisita
                 ).toLocaleString(
-                  "es-CL"
+                  "es-CL",
+                  OPC_FECHA_HORA_24
                 )
               }
             </span>
@@ -520,7 +534,7 @@ export function DetalleVisita({
           <div
             style={{
               color:
-                "#64748b",
+                "var(--color-text-soft)",
 
               fontSize:
                 12,
@@ -554,7 +568,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#0f172a",
+                    "var(--color-text-primary)",
 
                   fontWeight:
                     700,
@@ -571,7 +585,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#475569",
+                    "var(--color-text-secondary)",
 
                   fontSize:
                     12,
@@ -605,7 +619,7 @@ export function DetalleVisita({
                   <span
                     style={{
                       color:
-                        "#475569",
+                        "var(--color-text-secondary)",
 
                       fontSize:
                         12,
@@ -620,7 +634,8 @@ export function DetalleVisita({
                             .visita
                             .inicio
                         ).toLocaleString(
-                          "es-CL"
+                          "es-CL",
+                          OPC_FECHA_HORA_24
                         )
                         : "--"
                     }
@@ -634,7 +649,8 @@ export function DetalleVisita({
                             .visita
                             .fin
                         ).toLocaleString(
-                          "es-CL"
+                          "es-CL",
+                          OPC_FECHA_HORA_24
                         )
                         : "En curso"
                     }
@@ -671,7 +687,7 @@ export function DetalleVisita({
               <span
                 style={{
                   color:
-                    "#334155",
+                    "var(--color-text-strong)",
                 }}
               >
                 {
@@ -696,7 +712,7 @@ export function DetalleVisita({
             <span
               style={{
                 color:
-                  "#334155",
+                  "var(--color-text-strong)",
               }}
             >
               {

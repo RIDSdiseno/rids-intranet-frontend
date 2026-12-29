@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Select, Alert, Popover } from "antd";
+import { Modal, Select, Alert, Popover, TimePicker } from "antd";
 import { CalendarOutlined, DownOutlined, RightOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type {
@@ -10,6 +10,14 @@ import type {
 } from "./tiposAgenda";
 import { getAgendaEmpresaOptionLabel } from "./agendaEmpresaLabel";
 import SeleccionarFechasCalendario from "./SeleccionarFechasCalendario";
+
+// Las horas se guardan como "HH:mm"; el TimePicker de antd trabaja con Dayjs
+function horaADayjs(hora: string | null | undefined) {
+  if (!hora) return null;
+  const [h, m] = hora.split(":").map(Number);
+  if (h === undefined || Number.isNaN(h)) return null;
+  return dayjs().hour(h).minute(m ?? 0).second(0).millisecond(0);
+}
 
 export interface FechaLote {
   fecha: string; // YYYY-MM-DD
@@ -264,7 +272,7 @@ export function CrearVisitaManual({
           <p
             style={{
               color:
-                "#64748b",
+                "var(--color-text-soft)",
 
               fontSize:
                 13,
@@ -313,7 +321,7 @@ export function CrearVisitaManual({
             <p
               style={{
                 color:
-                  "#64748b",
+                  "var(--color-text-soft)",
 
                 fontSize:
                   13,
@@ -375,7 +383,7 @@ export function CrearVisitaManual({
             <p
               style={{
                 color:
-                  "#64748b",
+                  "var(--color-text-soft)",
 
                 fontSize:
                   13,
@@ -457,7 +465,7 @@ export function CrearVisitaManual({
               <p
                 style={{
                   color:
-                    "#64748b",
+                    "var(--color-text-soft)",
 
                   fontSize:
                     13,
@@ -505,7 +513,7 @@ export function CrearVisitaManual({
           )}
 
         <div>
-          <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Técnico</p>
+          <p style={{ color: "var(--color-text-soft)", fontSize: 13, marginBottom: 6 }}>Técnico</p>
           <Select
             style={{ width: "100%" }}
             placeholder="Seleccionar técnico"
@@ -524,27 +532,35 @@ export function CrearVisitaManual({
 
         <div style={{ display: "flex", gap: 12 }}>
           <div style={{ flex: 1 }}>
-            <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Hora inicio *</p>
-            <input
-              type="time"
-              value={horaInicio}
-              onChange={(e) => onHoraInicioChange(e.target.value)}
-              style={{ width: "100%", padding: "4px 8px", borderRadius: 6, border: horaInicio ? "1px solid #d9d9d9" : "1px solid #f87171", fontSize: 14 }}
+            <p style={{ color: "var(--color-text-soft)", fontSize: 13, marginBottom: 6 }}>Hora inicio *</p>
+            <TimePicker
+              format="HH:mm"
+              value={horaADayjs(horaInicio)}
+              onChange={(t) => onHoraInicioChange(t ? t.format("HH:mm") : "")}
+              needConfirm={false}
+              allowClear={false}
+              placeholder="--:--"
+              status={horaInicio ? undefined : "error"}
+              style={{ width: "100%" }}
             />
           </div>
           <div style={{ flex: 1 }}>
-            <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Hora fin *</p>
-            <input
-              type="time"
-              value={horaFin}
-              onChange={(e) => onHoraFinChange(e.target.value)}
-              style={{ width: "100%", padding: "4px 8px", borderRadius: 6, border: horaFin ? "1px solid #d9d9d9" : "1px solid #f87171", fontSize: 14 }}
+            <p style={{ color: "var(--color-text-soft)", fontSize: 13, marginBottom: 6 }}>Hora fin *</p>
+            <TimePicker
+              format="HH:mm"
+              value={horaADayjs(horaFin)}
+              onChange={(t) => onHoraFinChange(t ? t.format("HH:mm") : "")}
+              needConfirm={false}
+              allowClear={false}
+              placeholder="--:--"
+              status={horaFin ? undefined : "error"}
+              style={{ width: "100%" }}
             />
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 13, color: "#64748b" }}>Seleccionar fechas</span>
+          <span style={{ fontSize: 13, color: "var(--color-text-soft)" }}>Seleccionar fechas</span>
           <Popover
             trigger="click"
             open={calendarioAbierto}
@@ -597,7 +613,7 @@ export function CrearVisitaManual({
                 cursor: "pointer",
                 textAlign: "left",
                 fontSize: 13,
-                color: "#334155",
+                color: "var(--color-text-strong)",
               }}
             >
               {listaFechasAbierta ? <DownOutlined style={{ fontSize: 10 }} /> : <RightOutlined style={{ fontSize: 10 }} />}
@@ -617,20 +633,30 @@ export function CrearVisitaManual({
               >
                 {fechasLote.map((f) => (
                   <div key={f.fecha} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontSize: 13, width: 90, color: "#334155" }}>
+                    <span style={{ fontSize: 13, width: 90, color: "var(--color-text-strong)" }}>
                       {dayjs(f.fecha).format("DD/MM/YYYY")}
                     </span>
-                    <input
-                      type="time"
-                      value={f.horaInicio}
-                      onChange={(e) => actualizarHorarioFechaLote(f.fecha, "horaInicio", e.target.value)}
-                      style={{ flex: 1, padding: "4px 8px", borderRadius: 6, border: f.horaInicio ? "1px solid #d9d9d9" : "1px solid #f87171", fontSize: 13 }}
+                    <TimePicker
+                      format="HH:mm"
+                      value={horaADayjs(f.horaInicio)}
+                      onChange={(t) => actualizarHorarioFechaLote(f.fecha, "horaInicio", t ? t.format("HH:mm") : "")}
+                      needConfirm={false}
+                      allowClear={false}
+                      placeholder="--:--"
+                      status={f.horaInicio ? undefined : "error"}
+                      size="small"
+                      style={{ flex: 1 }}
                     />
-                    <input
-                      type="time"
-                      value={f.horaFin}
-                      onChange={(e) => actualizarHorarioFechaLote(f.fecha, "horaFin", e.target.value)}
-                      style={{ flex: 1, padding: "4px 8px", borderRadius: 6, border: f.horaFin ? "1px solid #d9d9d9" : "1px solid #f87171", fontSize: 13 }}
+                    <TimePicker
+                      format="HH:mm"
+                      value={horaADayjs(f.horaFin)}
+                      onChange={(t) => actualizarHorarioFechaLote(f.fecha, "horaFin", t ? t.format("HH:mm") : "")}
+                      needConfirm={false}
+                      allowClear={false}
+                      placeholder="--:--"
+                      status={f.horaFin ? undefined : "error"}
+                      size="small"
+                      style={{ flex: 1 }}
                     />
                     <button
                       type="button"
@@ -651,7 +677,7 @@ export function CrearVisitaManual({
           <p
             style={{
               color:
-                "#64748b",
+                "var(--color-text-soft)",
 
               fontSize:
                 13,
@@ -738,7 +764,7 @@ export function CrearVisitaManual({
         </div>
 
         <div>
-          <p style={{ color: "#64748b", fontSize: 13, marginBottom: 6 }}>Notas</p>
+          <p style={{ color: "var(--color-text-soft)", fontSize: 13, marginBottom: 6 }}>Notas</p>
           <textarea
             value={notas}
             onChange={(e) => onNotasChange(e.target.value)}

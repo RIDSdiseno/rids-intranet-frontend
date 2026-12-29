@@ -7,6 +7,10 @@
 //  2. El wrapper `AntdThemeSync` lee el contexto y actualiza antd en tiempo
 //     real cuando el usuario cambia el tema.
 
+// Debe ir primero: hace que los métodos estáticos de antd (Modal.confirm, notification,
+// message) se muestren con React 19.
+import "@ant-design/v5-patch-for-react-19";
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
@@ -15,7 +19,8 @@ import App from "./App.tsx";
 import { MsalProvider } from "@azure/msal-react";
 import { pca, initializeMsal } from "./auth/microsoftConfig";
 
-import { ConfigProvider, theme as antdTheme } from "antd";
+import { useEffect } from "react";
+import { ConfigProvider, theme as antdTheme, type ThemeConfig } from "antd";
 import esES from "antd/locale/es_ES";
 
 import dayjs from "dayjs";
@@ -39,31 +44,43 @@ dayjs.locale("es");
 function AntdThemeSync({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useAccessibility();
 
+  const themeConfig: ThemeConfig = {
+    algorithm:
+      resolvedTheme === "dark"
+        ? antdTheme.darkAlgorithm
+        : antdTheme.defaultAlgorithm,
+    token: {
+      // Tokens de color base coherentes con la paleta de la app
+      colorPrimary: "#0891b2",  // cyan-600 — igual que en EmpresasPage
+      colorSuccess: "#059669",  // emerald-600
+      colorWarning: "#d97706",  // amber-600
+      colorError: "#dc2626",  // red-600
+      colorInfo: "#2563eb",  // blue-600
+      borderRadius: 10,
+      fontFamily: "inherit",  // respetar la fuente del resto de la app
+    },
+    components: {
+      // Drawer y Modal con radio redondeado coherente
+      Drawer: { paddingLG: 20 },
+      Modal: { borderRadiusLG: 16 },
+    },
+  };
+
+  // Los avisos estáticos (notification, message, Modal.confirm) se renderizan fuera del
+  // árbol de React: con esto usan el mismo tema (claro/oscuro) e idioma que la app.
+  useEffect(() => {
+    ConfigProvider.config({
+      holderRender: (children) => (
+        <ConfigProvider locale={esES} theme={themeConfig}>
+          {children}
+        </ConfigProvider>
+      ),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedTheme]);
+
   return (
-    <ConfigProvider
-      locale={esES}
-      theme={{
-        algorithm:
-          resolvedTheme === "dark"
-            ? antdTheme.darkAlgorithm
-            : antdTheme.defaultAlgorithm,
-        token: {
-          // Tokens de color base coherentes con la paleta de la app
-          colorPrimary: "#0891b2",  // cyan-600 — igual que en EmpresasPage
-          colorSuccess: "#059669",  // emerald-600
-          colorWarning: "#d97706",  // amber-600
-          colorError: "#dc2626",  // red-600
-          colorInfo: "#2563eb",  // blue-600
-          borderRadius: 10,
-          fontFamily: "inherit",  // respetar la fuente del resto de la app
-        },
-        components: {
-          // Drawer y Modal con radio redondeado coherente
-          Drawer: { paddingLG: 20 },
-          Modal: { borderRadiusLG: 16 },
-        },
-      }}
-    >
+    <ConfigProvider locale={esES} theme={themeConfig}>
       {children}
     </ConfigProvider>
   );

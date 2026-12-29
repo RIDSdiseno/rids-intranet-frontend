@@ -1,6 +1,6 @@
 // src/host/Visitas.tsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Button, DatePicker, Select, Space } from "antd";
+import { Button, DatePicker, Select, Space, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
@@ -31,6 +31,13 @@ import CreateVisitaModal, {
 } from "../components/modals-visitas/CreateVisitaModal";
 
 import VisitasDashboardModal from "../components/modals-visitas/VisitasDashboard";
+import AvisoVisitaSospechosa from "../components/modals-visitas/AvisoVisitaSospechosa";
+import {
+  UMBRAL_HORAS_VISITA,
+  HORARIO_LABORAL_INICIO,
+  HORARIO_LABORAL_FIN,
+  MARGEN_HORARIO_MIN,
+} from "../components/modals-visitas/visitaSospechosa";
 import ExportVisitasExcelModal from "../components/modals-visitas/ExportVisitasExel";
 
 import { useAuth } from "../components/hooks/useAuth";
@@ -160,6 +167,35 @@ function formatDateTime(d: string | Date | null | undefined) {
   }
 }
 
+// Fin de la visita para el listado: solo la hora si terminó el mismo día (hora de Chile),
+// fecha y hora si terminó otro día; más la duración. Sin fin → null.
+function formatFinVisita(
+  inicio: string | Date | null | undefined,
+  fin: string | Date | null | undefined
+): { texto: string; duracion: string } | null {
+  if (!fin) return null;
+  const f = new Date(fin);
+  if (Number.isNaN(f.getTime())) return null;
+
+  const zona = "America/Santiago";
+  const i = inicio ? new Date(inicio) : null;
+  const mismoDia =
+    i !== null &&
+    !Number.isNaN(i.getTime()) &&
+    i.toLocaleDateString("sv-SE", { timeZone: zona }) === f.toLocaleDateString("sv-SE", { timeZone: zona });
+
+  const texto = mismoDia
+    ? f.toLocaleTimeString("es-CL", { timeZone: zona, hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : formatDateTime(f);
+
+  let duracion = "";
+  if (i !== null && !Number.isNaN(i.getTime())) {
+    const min = Math.max(0, Math.round((f.getTime() - i.getTime()) / 60000));
+    duracion = min < 1 ? "< 1 min" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  }
+  return { texto, duracion };
+}
+
 function obtenerFechaChileFront(
   fecha: string | Date
 ): string {
@@ -204,6 +240,30 @@ function obtenerFinSemana(fecha: Dayjs): Dayjs {
     .add(6, "day")
     .startOf("day");
 }
+
+/* Rangos rápidos del filtro de período de la lista (hora de Chile; la semana parte el lunes) */
+function construirRangosRapidosLista(): { label: string; value: [Dayjs, Dayjs] }[] {
+  const hoy = obtenerHoyChile();
+  const inicioSemana = obtenerInicioSemana(hoy);
+  return [
+    { label: "Hoy", value: [hoy, hoy] },
+    { label: "Ayer", value: [hoy.subtract(1, "day"), hoy.subtract(1, "day")] },
+    { label: "Esta semana", value: [inicioSemana, obtenerFinSemana(hoy)] },
+    { label: "Semana pasada", value: [inicioSemana.subtract(7, "day"), inicioSemana.subtract(1, "day")] },
+    { label: "Este mes", value: [hoy.startOf("month"), hoy.endOf("month").startOf("day")] },
+    {
+      label: "Mes pasado",
+      value: [hoy.subtract(1, "month").startOf("month"), hoy.subtract(1, "month").endOf("month").startOf("day")],
+    },
+    { label: "Este año", value: [hoy.startOf("year"), hoy.endOf("year").startOf("day")] },
+    {
+      label: "Año pasado",
+      value: [hoy.subtract(1, "year").startOf("year"), hoy.subtract(1, "year").endOf("year").startOf("day")],
+    },
+  ];
+}
+
+const RANGOS_RAPIDOS_LISTA = construirRangosRapidosLista();
 
 function formatearRangoAgenda(
   rango: RangoAgenda
@@ -282,10 +342,15 @@ const VisitasPage: React.FC = () => {
   const qDebounced = useDebouncedValue(q, 400);
   const [tecnicoId, setTecnicoId] = useState<number | "">("");
   const [empresaId, setEmpresaId] = useState<number | "">("");
-  const [monthFilter, setMonthFilter] = useState<string>("");
-  const [yearFilter, setYearFilter] = useState<string>("");
+  // Período de la lista (rango de días, hora de Chile). Reemplaza a los filtros de mes y año.
+  const [rangoLista, setRangoLista] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const desdeLista = rangoLista?.[0] ? rangoLista[0].format("YYYY-MM-DD") : "";
+  const hastaLista = rangoLista?.[1] ? rangoLista[1].format("YYYY-MM-DD") : "";
   const [statusFilter, setStatusFilter] =
     useState<"" | "PENDIENTE" | "COMPLETADA" | "CANCELADA">("");
+  // «A revisar»: el backend filtra sobre todas las visitas (no solo la página)
+  const [revisarFilter, setRevisarFilter] =
+    useState<"" | "todas" | "duracion" | "otro_dia" | "futuro" | "sin_duracion" | "duplicada" | "fuera_horario">("");
 
   // paginación
   const [page, setPage] = useState(1);
@@ -436,9 +501,10 @@ const VisitasPage: React.FC = () => {
           q: qDebounced.trim() || undefined,
           tecnicoId: tecnicoId || undefined,
           empresaId: empresaId || undefined,
-          month: monthFilter || undefined,
-          year: yearFilter || undefined,
+          desde: desdeLista || undefined,
+          hasta: hastaLista || undefined,
           status: statusFilter || undefined,
+          revisar: revisarFilter || undefined,
           _ts: Date.now()
         }
       });
@@ -457,7 +523,7 @@ const VisitasPage: React.FC = () => {
     } finally {
       if (seq === reqSeqRef.current) setLoading(false);
     }
-  }, [page, qDebounced, tecnicoId, empresaId, monthFilter, yearFilter, statusFilter]);
+  }, [page, qDebounced, tecnicoId, empresaId, desdeLista, hastaLista, statusFilter, revisarFilter]);
 
   const fetchResumenDia = useCallback(
     async (signal?: AbortSignal) => {
@@ -606,9 +672,9 @@ const VisitasPage: React.FC = () => {
     setQ("");
     setTecnicoId("");
     setEmpresaId("");
-    setMonthFilter("");
-    setYearFilter("");
+    setRangoLista(null);
     setStatusFilter("");
+    setRevisarFilter("");
     setPage(1);
   };
 
@@ -833,7 +899,8 @@ const VisitasPage: React.FC = () => {
                   <input
                     value={q}
                     onChange={(e) => { setQ(e.target.value); setPage(1); }}
-                    placeholder="Buscar…"
+                    placeholder="Buscar por ID, solicitante, empresa…"
+                    title="«6831» busca ese ID y también el texto; «#6831» busca solo ese ID, sin los demás filtros"
                     className="w-full rounded-2xl border border-cyan-200/70 bg-white/90 pl-9 pr-10 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
                     aria-label="Buscar visitas"
                   />
@@ -901,43 +968,78 @@ const VisitasPage: React.FC = () => {
                   </select>
                 </div>
 
-                {/* Filtro mes */}
-                <div className="md:col-span-1">
-                  <select
-                    value={monthFilter}
-                    onChange={(e) => { setMonthFilter(e.target.value); setPage(1); }}
-                    className="w-full rounded-2xl border border-cyan-200/70 bg-white/90 px-3 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
-                    aria-label="Filtrar por mes"
-                  >
-                    <option value="">Mes</option>
-                    <option value="1">Ene</option>
-                    <option value="2">Feb</option>
-                    <option value="3">Mar</option>
-                    <option value="4">Abr</option>
-                    <option value="5">May</option>
-                    <option value="6">Jun</option>
-                    <option value="7">Jul</option>
-                    <option value="8">Ago</option>
-                    <option value="9">Sep</option>
-                    <option value="10">Oct</option>
-                    <option value="11">Nov</option>
-                    <option value="12">Dic</option>
-                  </select>
-                </div>
+                {/* Filtro «A revisar» (visitas sospechosas) */}
+                <Tooltip
+                  placement="bottomRight"
+                  mouseEnterDelay={0.4}
+                  styles={{ root: { maxWidth: 380 } }}
+                  title={
+                    <div className="space-y-1.5 text-xs leading-relaxed">
+                      <p className="font-semibold">Visitas a revisar</p>
+                      <p>
+                        Muestra las visitas cuyo registro probablemente quedó mal (abierto, cerrado en bloque
+                        o creado dos veces). Solo es un aviso: no cambia los datos ni las horas.
+                      </p>
+                      <ul className="list-disc space-y-0.5 pl-4">
+                        <li><b>A revisar (todas):</b> cualquiera de los motivos de abajo.</li>
+                        <li><b>Duran {UMBRAL_HORAS_VISITA} h o más:</b> entre inicio y fin.</li>
+                        <li><b>Cerradas otro día:</b> el fin cae en otro día que el inicio (hora de Chile).</li>
+                        <li><b>Cierre en el futuro:</b> la hora de fin todavía no ha llegado.</li>
+                        <li><b>Sin duración:</b> completadas en menos de 1 minuto (cierre de agenda en bloque).</li>
+                        <li><b>Posibles duplicadas:</b> mismo técnico, empresa, día y solicitante en más de un registro.</li>
+                        <li>
+                          <b>Fuera de horario laboral:</b> empieza o termina fuera de lunes a sábado {HORARIO_LABORAL_INICIO}–{HORARIO_LABORAL_FIN}
+                          {" "}(con {MARGEN_HORARIO_MIN} min de margen) o en domingo.
+                        </li>
+                      </ul>
+                      <p className="opacity-80">En la lista, la etiqueta «Revisar» muestra el motivo al pasar el mouse.</p>
+                    </div>
+                  }
+                >
+                  <div className="md:col-span-2">
+                    <select
+                      value={revisarFilter}
+                      onChange={(e) => {
+                        setRevisarFilter(e.target.value as typeof revisarFilter);
+                        setPage(1);
+                      }}
+                      className={clsx(
+                        "w-full rounded-2xl border px-3 py-2.5 text-sm focus:outline-none focus:ring-2",
+                        revisarFilter
+                          ? "border-amber-300 bg-amber-50 text-amber-800 focus:ring-amber-400/30"
+                          : "border-cyan-200/70 bg-white/90 text-slate-900 focus:ring-cyan-500/30"
+                      )}
+                      aria-label="Filtrar visitas a revisar"
+                    >
+                      <option value="">Todas las visitas</option>
+                      <option value="todas">⚠ A revisar (todas)</option>
+                      <option value="duracion">⚠ Duran {UMBRAL_HORAS_VISITA} h o más</option>
+                      <option value="otro_dia">⚠ Cerradas otro día</option>
+                      <option value="futuro">⚠ Cierre en el futuro</option>
+                      <option value="sin_duracion">⚠ Sin duración (menos de 1 min)</option>
+                      <option value="duplicada">⚠ Posibles duplicadas</option>
+                      <option value="fuera_horario">⚠ Fuera de horario laboral</option>
+                    </select>
+                  </div>
+                </Tooltip>
 
-                {/* Filtro año */}
-                <div className="md:col-span-1">
-                  <select
-                    value={yearFilter}
-                    onChange={(e) => { setYearFilter(e.target.value); setPage(1); }}
-                    className="w-full rounded-2xl border border-cyan-200/70 bg-white/90 px-3 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
-                    aria-label="Filtrar por año"
-                  >
-                    <option value="">Año</option>
-                    <option value="2024">2024</option>
-                    <option value="2025">2025</option>
-                    <option value="2026">2026</option>
-                  </select>
+                {/* Filtro período (calendario de rango con rangos rápidos) */}
+                <div className="md:col-span-2">
+                  <RangePicker
+                    value={rangoLista}
+                    onChange={(fechas) => {
+                      setRangoLista(fechas as [Dayjs | null, Dayjs | null] | null);
+                      setPage(1);
+                    }}
+                    presets={RANGOS_RAPIDOS_LISTA}
+                    format="DD-MM-YYYY"
+                    placeholder={["Desde", "Hasta"]}
+                    allowClear
+                    allowEmpty={[true, true]}
+                    className="w-full rounded-2xl"
+                    style={{ height: 42 }}
+                    aria-label="Filtrar por período"
+                  />
                 </div>
 
                 {/* Acciones */}
@@ -1273,9 +1375,18 @@ const VisitasPage: React.FC = () => {
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5">
                         {v.tecnico?.nombre ?? `#${v.tecnicoId}`} • {formatDateTime(v.inicio)}
+                        {" → "}
+                        {(() => {
+                          const fin = formatFinVisita(v.inicio, v.fin);
+                          if (fin) return `${fin.texto}${fin.duracion ? ` (${fin.duracion})` : ""}`;
+                          return v.status === "PENDIENTE" ? "En curso" : "—";
+                        })()}
                       </p>
                     </div>
-                    <StatusBadge status={v.status} />
+                    <div className="flex flex-col items-end gap-1">
+                      <StatusBadge status={v.status} />
+                      <AvisoVisitaSospechosa inicio={v.inicio} fin={v.fin} status={v.status} motivos={v.revisar} />
+                    </div>
                   </header>
 
                   <p className="text-sm text-slate-700 mt-2">
@@ -1327,18 +1438,18 @@ const VisitasPage: React.FC = () => {
               <table className="min-w-full text-sm">
                 <thead className="bg-gradient-to-r from-cyan-50 to-indigo-50 text-slate-800 border-b border-cyan-200 sticky top-0 z-10">
                   <tr>
-                    {["ID", "Técnico", "Empresa", "Origen", "Solicitante", "Inicio", "Estado", "Acciones"].map((h) => (
+                    {["ID", "Técnico", "Empresa", "Origen", "Solicitante", "Inicio", "Fin", "Estado", "Acciones"].map((h) => (
                       <th key={h} className="text-left px-4 py-3 font-semibold">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="text-slate-800">
-                  {loading && <TableSkeletonRows cols={8} rows={8} />}
+                  {loading && <TableSkeletonRows cols={9} rows={8} />}
                   {!loading && error && (
-                    <tr><td colSpan={8} className="px-4 py-10 text-center text-rose-700">{error}</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-rose-700">{error}</td></tr>
                   )}
                   {!loading && !error && data?.items?.length === 0 && (
-                    <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-600">Sin resultados.</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-600">Sin resultados.</td></tr>
                   )}
                   {!loading && !error && data?.items?.map((v) => {
                     const nombreSolicitante = v.solicitanteRef?.nombre ?? v.solicitante ?? "—";
@@ -1355,8 +1466,29 @@ const VisitasPage: React.FC = () => {
                         <td className="px-4 py-3">
                           <div className="max-w-[420px] truncate" title={nombreSolicitante}>{nombreSolicitante}</div>
                         </td>
-                        <td className="px-4 py-3">{formatDateTime(v.inicio)}</td>
-                        <td className="px-4 py-3"><StatusBadge status={v.status} /></td>
+                        <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(v.inicio)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {(() => {
+                            const fin = formatFinVisita(v.inicio, v.fin);
+                            if (!fin) {
+                              return v.status === "PENDIENTE"
+                                ? <span className="text-xs font-medium text-amber-700">En curso</span>
+                                : <span className="text-slate-400">—</span>;
+                            }
+                            return (
+                              <>
+                                <div>{fin.texto}</div>
+                                {fin.duracion && <div className="text-xs text-slate-500">{fin.duracion}</div>}
+                              </>
+                            );
+                          })()}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={v.status} />
+                            <AvisoVisitaSospechosa inicio={v.inicio} fin={v.fin} status={v.status} motivos={v.revisar} />
+                          </div>
+                        </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <button
@@ -2143,9 +2275,16 @@ const VisitasPage: React.FC = () => {
                                               </p>
                                             </div>
 
-                                            <StatusBadge
-                                              status={atencion.status}
-                                            />
+                                            <div className="flex flex-col items-end gap-1">
+                                              <StatusBadge
+                                                status={atencion.status}
+                                              />
+                                              <AvisoVisitaSospechosa
+                                                inicio={atencion.inicio}
+                                                fin={atencion.fin}
+                                                status={atencion.status}
+                                              />
+                                            </div>
                                           </div>
 
                                           {atencion.sucursal && (
@@ -2216,8 +2355,8 @@ const VisitasPage: React.FC = () => {
         q={qDebounced}
         tecnicoId={tecnicoId}
         empresaId={empresaId}
-        monthFilter={monthFilter}
-        yearFilter={yearFilter}
+        desde={desdeLista}
+        hasta={hastaLista}
         statusFilter={statusFilter}
         tecnicos={tecnicos}
         empresas={empresas}
